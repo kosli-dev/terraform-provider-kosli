@@ -13,6 +13,9 @@ const (
 	ActionTargetTypeSlack   = "SLACK"
 	ActionTargetTypeWebhook = "WEBHOOK"
 
+	// ActionTypeEnv is the type of an action triggered by environment events.
+	ActionTypeEnv = "env"
+
 	// ActionPayloadVersionV1 is the only webhook payload version the API accepts.
 	ActionPayloadVersionV1 = "1.0"
 )
@@ -50,18 +53,27 @@ type ActionResponse struct {
 	LastModifiedAt        float64        `json:"last_modified_at"`
 }
 
-// ListActions retrieves all actions for the organization.
+// ListActions retrieves the organization's environment actions. The API lists
+// actions of every type; flow actions are left out because ActionResponse and
+// the write methods here only describe environment actions.
 func (c *Client) ListActions(ctx context.Context) ([]ActionResponse, error) {
-	path := apiPath("organizations", c.Organization(), "environments_notifications")
+	path := apiPath("actions", c.Organization())
 
 	resp, err := c.Get(ctx, path)
 	if err != nil {
 		return nil, err
 	}
 
-	var result []ActionResponse
-	if err := ParseResponse(resp, &result); err != nil {
+	var all []ActionResponse
+	if err := ParseResponse(resp, &all); err != nil {
 		return nil, err
+	}
+
+	result := make([]ActionResponse, 0, len(all))
+	for _, action := range all {
+		if action.Type == ActionTypeEnv {
+			result = append(result, action)
+		}
 	}
 
 	return result, nil
@@ -69,7 +81,7 @@ func (c *Client) ListActions(ctx context.Context) ([]ActionResponse, error) {
 
 // GetActionByNumber retrieves a specific action by its server-assigned number.
 func (c *Client) GetActionByNumber(ctx context.Context, number int) (*ActionResponse, error) {
-	path := apiPath("organizations", c.Organization(), "environments_notifications", strconv.Itoa(number))
+	path := apiPath("actions", c.Organization(), strconv.Itoa(number))
 
 	resp, err := c.Get(ctx, path)
 	if err != nil {
@@ -104,7 +116,7 @@ func (c *Client) GetActionByName(ctx context.Context, name string) (*ActionRespo
 // CreateOrUpdateAction creates or updates an action.
 // The API returns "OK" on success — must GET to read state.
 func (c *Client) CreateOrUpdateAction(ctx context.Context, req *ActionRequest) error {
-	path := apiPath("organizations", c.Organization(), "environments_notifications")
+	path := apiPath("actions", c.Organization(), "environments")
 
 	resp, err := c.Put(ctx, path, req)
 	if err != nil {
@@ -116,10 +128,10 @@ func (c *Client) CreateOrUpdateAction(ctx context.Context, req *ActionRequest) e
 }
 
 // UpdateAction updates an existing action in-place by its server-assigned number.
-// Uses PUT /environments_notifications/:number — this updates without changing the number,
-// unlike PUT /environments_notifications which creates a new action for non-Slack actions.
+// Uses PUT /actions/:org/environments/:number — this updates without changing the number,
+// unlike PUT /actions/:org/environments which creates a new action for non-Slack actions.
 func (c *Client) UpdateAction(ctx context.Context, number int, req *ActionRequest) error {
-	path := apiPath("organizations", c.Organization(), "environments_notifications", strconv.Itoa(number))
+	path := apiPath("actions", c.Organization(), "environments", strconv.Itoa(number))
 
 	resp, err := c.Put(ctx, path, req)
 	if err != nil {
@@ -132,7 +144,7 @@ func (c *Client) UpdateAction(ctx context.Context, number int, req *ActionReques
 
 // DeleteAction deletes an action by its server-assigned number.
 func (c *Client) DeleteAction(ctx context.Context, number int) error {
-	path := apiPath("organizations", c.Organization(), "environments_notifications", strconv.Itoa(number))
+	path := apiPath("actions", c.Organization(), strconv.Itoa(number))
 
 	resp, err := c.Delete(ctx, path)
 	if err != nil {
