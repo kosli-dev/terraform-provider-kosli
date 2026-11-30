@@ -38,12 +38,14 @@ type ActionRequest struct {
 	Targets      []ActionTarget `json:"targets"`
 }
 
-// ActionResponse represents a Kosli action as returned by the API.
+// ActionResponse represents a Kosli action as returned by the API. Environment
+// actions carry Environments; flow actions carry Flows.
 type ActionResponse struct {
 	Name                  string         `json:"name"`
 	Type                  string         `json:"type"`
 	Number                int            `json:"number"`
 	Environments          []string       `json:"environments"`
+	Flows                 []string       `json:"flows,omitempty"`
 	Triggers              []string       `json:"triggers"`
 	Targets               []ActionTarget `json:"targets"`
 	CreatedBy             string         `json:"created_by"`
@@ -53,9 +55,7 @@ type ActionResponse struct {
 	LastModifiedAt        float64        `json:"last_modified_at"`
 }
 
-// ListActions retrieves the organization's environment actions. The API lists
-// actions of every type; flow actions are left out because ActionResponse and
-// the write methods here only describe environment actions.
+// ListActions retrieves all actions for the organization, of every type.
 func (c *Client) ListActions(ctx context.Context) ([]ActionResponse, error) {
 	path := apiPath("actions", c.Organization())
 
@@ -64,16 +64,9 @@ func (c *Client) ListActions(ctx context.Context) ([]ActionResponse, error) {
 		return nil, err
 	}
 
-	var all []ActionResponse
-	if err := ParseResponse(resp, &all); err != nil {
+	var result []ActionResponse
+	if err := ParseResponse(resp, &result); err != nil {
 		return nil, err
-	}
-
-	result := make([]ActionResponse, 0, len(all))
-	for _, action := range all {
-		if action.Type == ActionTypeEnv {
-			result = append(result, action)
-		}
 	}
 
 	return result, nil
@@ -96,8 +89,9 @@ func (c *Client) GetActionByNumber(ctx context.Context, number int) (*ActionResp
 	return &result, nil
 }
 
-// GetActionByName retrieves a specific action by name, finding it from the list.
-// Used for import operations where only the name is known.
+// GetActionByName retrieves an environment action by name, finding it from the
+// list. Used for import operations where only the name is known. A flow action
+// can share the name, so actions of other types are skipped.
 func (c *Client) GetActionByName(ctx context.Context, name string) (*ActionResponse, error) {
 	actions, err := c.ListActions(ctx)
 	if err != nil {
@@ -105,7 +99,7 @@ func (c *Client) GetActionByName(ctx context.Context, name string) (*ActionRespo
 	}
 
 	for _, action := range actions {
-		if action.Name == name {
+		if action.Type == ActionTypeEnv && action.Name == name {
 			return &action, nil
 		}
 	}

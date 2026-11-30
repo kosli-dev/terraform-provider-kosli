@@ -87,33 +87,6 @@ func TestListActions_Success(t *testing.T) {
 	}
 }
 
-func TestListActions_LeavesOutFlowActions(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`[
-			{"name": "flow-alerts", "type": "flow", "number": 1, "flows": ["backend"], "triggers": [], "targets": []},
-			{"name": "compliance-alerts", "type": "env", "number": 2, "environments": ["production"], "triggers": [], "targets": []}
-		]`))
-	}))
-	defer server.Close()
-
-	client, err := NewClient("test-token", "test-org",
-		WithBaseURL(server.URL),
-		WithAPIPath(""),
-	)
-	if err != nil {
-		t.Fatalf("failed to create client: %v", err)
-	}
-
-	actions, err := client.ListActions(context.Background())
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if len(actions) != 1 || actions[0].Name != "compliance-alerts" {
-		t.Errorf("expected only the environment action, got %+v", actions)
-	}
-}
-
 func TestListActions_Empty(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -231,6 +204,61 @@ func TestGetActionByName_Success(t *testing.T) {
 	}
 	if action.Number != 1 {
 		t.Errorf("expected number 1, got %d", action.Number)
+	}
+}
+
+func TestGetActionByName_SkipsFlowActionWithSameName(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`[
+			{"name": "compliance-alerts", "type": "flow", "number": 1, "flows": ["backend"], "triggers": [], "targets": []},
+			{"name": "compliance-alerts", "type": "env", "number": 2, "environments": ["production"], "triggers": [], "targets": []}
+		]`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient("test-token", "test-org",
+		WithBaseURL(server.URL),
+		WithAPIPath(""),
+	)
+	if err != nil {
+		t.Fatalf("failed to create client: %v", err)
+	}
+
+	actions, err := client.ListActions(context.Background())
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if len(actions) != 2 || len(actions[0].Flows) != 1 {
+		t.Errorf("expected ListActions to return both actions with flows, got %+v", actions)
+	}
+
+	action, err := client.GetActionByName(context.Background(), "compliance-alerts")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if action.Number != 2 {
+		t.Errorf("expected the environment action (number 2), got number %d", action.Number)
+	}
+}
+
+func TestGetActionByName_OnlyFlowActionIsNotFound(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`[{"name": "compliance-alerts", "type": "flow", "number": 1, "flows": ["backend"], "triggers": [], "targets": []}]`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient("test-token", "test-org",
+		WithBaseURL(server.URL),
+		WithAPIPath(""),
+	)
+	if err != nil {
+		t.Fatalf("failed to create client: %v", err)
+	}
+
+	if _, err := client.GetActionByName(context.Background(), "compliance-alerts"); !IsNotFound(err) {
+		t.Errorf("expected a not-found error, got %v", err)
 	}
 }
 
