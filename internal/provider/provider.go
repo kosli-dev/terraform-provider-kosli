@@ -6,11 +6,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/list"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/kosli-dev/terraform-provider-kosli/pkg/client"
 )
@@ -67,8 +69,11 @@ func (p *KosliProvider) Schema(ctx context.Context, req provider.SchemaRequest, 
 				Optional:    true,
 			},
 			"timeout": schema.Int64Attribute{
-				Description: "HTTP client timeout in seconds. Defaults to 30 seconds.",
+				Description: "HTTP client timeout in seconds. Must be at least 1. Defaults to 30 seconds.",
 				Optional:    true,
+				Validators: []validator.Int64{
+					int64validator.AtLeast(1),
+				},
 			},
 		},
 	}
