@@ -233,9 +233,18 @@ jobs:
     timeout-minutes: 5
     needs: [setup, test, attest-pr]
 
+    outputs:
+      examples: ${{ steps.examples.outputs.dirs }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: List example directories
+        id: examples
+        run: |
+          dirs=$(find examples -type f \( -name '*.tf' -o -name '*.tfquery.hcl' \) -exec dirname {} \; | sort -u | jq -R . | jq -sc .)
+          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
 
       - name: Setup Kosli CLI
         uses: kosli-dev/setup-cli-action@9295a94031a6fc5eb1783a9027649a3cf7d1b950 # v5.2.4
@@ -295,31 +304,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example:
-          - examples/resources/kosli_action
-          - examples/resources/kosli_control
-          - examples/resources/kosli_custom_attestation_type
-          - examples/resources/kosli_environment
-          - examples/resources/kosli_flow
-          - examples/resources/kosli_logical_environment
-          - examples/resources/kosli_notification_config
-          - examples/resources/kosli_policy
-          - examples/resources/kosli_policy_attachment
-          - examples/resources/kosli_rego_policy
-          - examples/resources/kosli_service_account
-          - examples/resources/kosli_service_account_api_key
-          - examples/data-sources/kosli_action
-          - examples/data-sources/kosli_control
-          - examples/data-sources/kosli_custom_attestation_type
-          - examples/data-sources/kosli_environment
-          - examples/data-sources/kosli_flow
-          - examples/data-sources/kosli_logical_environment
-          - examples/data-sources/kosli_notification_config
-          - examples/data-sources/kosli_policy
-          - examples/data-sources/kosli_rego_policy
-          - examples/data-sources/kosli_service_account
-          - examples/data-sources/kosli_service_account_api_keys
-          - examples/list-resources/kosli_control
+        example: ${{ fromJSON(needs.build.outputs.examples) }}
 
     steps:
       - name: Checkout code
@@ -363,8 +348,10 @@ jobs:
           EOF
 
       - name: Validate example
+        env:
+          EXAMPLE: ${{ matrix.example }}
         run: |
-          echo "Validating ${{ matrix.example }}..."
-          cd "${{ matrix.example }}"
+          echo "Validating $EXAMPLE..."
+          cd "$EXAMPLE"
           terraform validate -query
-          echo "✓ ${{ matrix.example }} validated successfully"
+          echo "✓ $EXAMPLE validated successfully"

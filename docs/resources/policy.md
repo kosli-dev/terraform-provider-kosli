@@ -29,7 +29,7 @@ terraform {
 
 # Minimal policy requiring provenance for all artifacts
 resource "kosli_policy" "minimal" {
-  name = "basic-requirements"
+  name    = "basic-requirements"
   content = <<-YAML
     _schema: https://docs.kosli.com/schemas/policy/v1
     artifacts:
