@@ -131,17 +131,17 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: List example directories
-        id: examples
-        run: |
-          dirs=$(find examples -type f \( -name '*.tf' -o -name '*.tfquery.hcl' \) -exec dirname {} \; | sort -u | jq -R . | jq -sc .)
-          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
-
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           check-latest: true
           go-version-file: '.go-version'
+
+      - name: List example directories
+        id: examples
+        run: |
+          dirs=$(make -s list-examples)
+          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
 
       - name: Build provider
         run: make build
@@ -213,3 +213,21 @@ jobs:
           cd "$EXAMPLE"
           terraform validate -query
           echo "✓ $EXAMPLE validated successfully"
+
+  # One check that covers every example, for branch rules to require
+  validate-examples-result:
+    name: Validate examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: validate-examples
+    if: always()
+
+    steps:
+      - name: Check every example validated
+        env:
+          RESULT: ${{ needs.validate-examples.result }}
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "Example validation result: $RESULT"
+            exit 1
+          fi

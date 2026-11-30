@@ -240,12 +240,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: List example directories
-        id: examples
-        run: |
-          dirs=$(find examples -type f \( -name '*.tf' -o -name '*.tfquery.hcl' \) -exec dirname {} \; | sort -u | jq -R . | jq -sc .)
-          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
-
       - name: Setup Kosli CLI
         uses: kosli-dev/setup-cli-action@9295a94031a6fc5eb1783a9027649a3cf7d1b950 # v5.2.4
         with:
@@ -256,6 +250,12 @@ jobs:
         with:
           check-latest: true
           go-version-file: '.go-version'
+
+      - name: List example directories
+        id: examples
+        run: |
+          dirs=$(make -s list-examples)
+          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
 
       - name: Build provider
         run: make build

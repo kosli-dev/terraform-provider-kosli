@@ -169,7 +169,7 @@ Every method that calls the API starts by tagging the context so requests carry 
 
 ### Example Validation
 
-Every directory under `examples/` that holds a `.tf` or `.tfquery.hcl` file is validated in CI with `terraform validate -query` against the freshly built provider (a dev override). The build job lists the directories, so a new example needs no workflow change. The PR workflow also runs `terraform fmt -check -recursive examples`. CI skips `terraform init`: with a dev override it only downloads the last released provider, so an example that needs a module or a second provider would need `init` restored.
+Every directory under `examples/` that holds a `.tf` or `.tfquery.hcl` file is validated in CI with `terraform validate -query` against the freshly built provider (a dev override). The build job lists the directories with `make list-examples`, so a new example needs no workflow change. In the PR workflow, the `Validate examples` job reports one result for all of them, for branch rules to require. The PR workflow also runs `terraform fmt -check -recursive examples`. CI skips `terraform init`: with a dev override it only downloads the last released provider, so an example that needs a module or a second provider would need `init` restored.
 
 Ensure examples include:
 - `terraform.tfvars.example` for required variables
