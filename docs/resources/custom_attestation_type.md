@@ -3,11 +3,14 @@ page_title: "kosli_custom_attestation_type Resource - terraform-provider-kosli"
 subcategory: ""
 description: |-
   Manages a custom attestation type in Kosli. Custom attestation types define how Kosli validates and evaluates evidence from proprietary tools, custom metrics, or specialized compliance requirements.
+  -> Destroying this resource archives the type in Kosli rather than deleting it. An archived type keeps its name and accepts no further changes, and the Kosli API has no way to unarchive it, so creating a type with the same name again fails. A type archived outside Terraform is removed from the Terraform state on the next refresh; give the resource a new name to create a replacement.
 ---
 
 # Resource: kosli_custom_attestation_type
 
 Manages a custom attestation type in Kosli. Custom attestation types define how Kosli validates and evaluates evidence from proprietary tools, custom metrics, or specialized compliance requirements.
+
+-> Destroying this resource **archives** the type in Kosli rather than deleting it. An archived type keeps its name and accepts no further changes, and the Kosli API has no way to unarchive it, so creating a type with the same name again fails. A type archived outside Terraform is removed from the Terraform state on the next refresh; give the resource a new `name` to create a replacement.
 
 Custom attestation types define the structure and validation rules for attestations in Kosli. They can include:
 

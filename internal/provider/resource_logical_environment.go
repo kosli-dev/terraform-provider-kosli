@@ -203,6 +203,11 @@ func (r *logicalEnvironmentResource) Read(ctx context.Context, req resource.Read
 	// Get current state from API
 	env, err := r.client.GetEnvironment(ctx, data.Name.ValueString())
 	if err != nil {
+		// Kosli answers 404 for an archived environment as well as a missing one.
+		if client.IsNotFound(err) {
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(
 			"Error Reading Logical Environment",
 			fmt.Sprintf("Could not read logical environment %q: %s", data.Name.ValueString(), err.Error()),
@@ -325,6 +330,9 @@ func (r *logicalEnvironmentResource) Delete(ctx context.Context, req resource.De
 
 	// Archive the environment
 	if err := r.client.ArchiveEnvironment(ctx, data.Name.ValueString()); err != nil {
+		if client.IsNotFound(err) {
+			return
+		}
 		resp.Diagnostics.AddError(
 			"Error Deleting Logical Environment",
 			fmt.Sprintf("Could not archive logical environment %q: %s", data.Name.ValueString(), err.Error()),

@@ -46,7 +46,9 @@ func (r *customAttestationTypeResource) Metadata(ctx context.Context, req resour
 // Schema defines the schema for the resource.
 func (r *customAttestationTypeResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a custom attestation type in Kosli. Custom attestation types define how Kosli validates and evaluates evidence from proprietary tools, custom metrics, or specialized compliance requirements.",
+		MarkdownDescription: "Manages a custom attestation type in Kosli. Custom attestation types define how Kosli validates and evaluates evidence from proprietary tools, custom metrics, or specialized compliance requirements.\n\n" +
+			"-> Destroying this resource **archives** the type in Kosli rather than deleting it. An archived type keeps its name and accepts no further changes, and the Kosli API has no way to unarchive it, so creating a type with the same name again fails. " +
+			"A type archived outside Terraform is removed from the Terraform state on the next refresh; give the resource a new `name` to create a replacement.",
 
 		Attributes: map[string]schema.Attribute{
 			"name": schema.StringAttribute{
@@ -235,10 +237,19 @@ func (r *customAttestationTypeResource) Read(ctx context.Context, req resource.R
 	// Get current state from API
 	attestationType, err := r.client.GetCustomAttestationType(ctx, data.Name.ValueString(), nil)
 	if err != nil {
+		if client.IsNotFound(err) {
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(
 			"Error Reading Custom Attestation Type",
 			fmt.Sprintf("Could not read custom attestation type %q: %s", data.Name.ValueString(), err.Error()),
 		)
+		return
+	}
+	// Kosli still returns an archived type, which accepts no further changes.
+	if attestationType.Archived {
+		resp.State.RemoveResource(ctx)
 		return
 	}
 
@@ -313,6 +324,9 @@ func (r *customAttestationTypeResource) Delete(ctx context.Context, req resource
 
 	// Archive the custom attestation type
 	if err := r.client.ArchiveCustomAttestationType(ctx, data.Name.ValueString()); err != nil {
+		if client.IsNotFound(err) {
+			return
+		}
 		resp.Diagnostics.AddError(
 			"Error Deleting Custom Attestation Type",
 			fmt.Sprintf("Could not archive custom attestation type %q: %s", data.Name.ValueString(), err.Error()),

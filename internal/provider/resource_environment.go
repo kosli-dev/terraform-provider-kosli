@@ -180,6 +180,11 @@ func (r *environmentResource) Read(ctx context.Context, req resource.ReadRequest
 	// Get current state from API
 	env, err := r.client.GetEnvironment(ctx, data.Name.ValueString())
 	if err != nil {
+		// Kosli answers 404 for an archived environment as well as a missing one.
+		if client.IsNotFound(err) {
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError(
 			"Error Reading Environment",
 			fmt.Sprintf("Could not read environment %q: %s", data.Name.ValueString(), err.Error()),
@@ -283,6 +288,9 @@ func (r *environmentResource) Delete(ctx context.Context, req resource.DeleteReq
 
 	// Archive the environment
 	if err := r.client.ArchiveEnvironment(ctx, data.Name.ValueString()); err != nil {
+		if client.IsNotFound(err) {
+			return
+		}
 		resp.Diagnostics.AddError(
 			"Error Deleting Environment",
 			fmt.Sprintf("Could not archive environment %q: %s", data.Name.ValueString(), err.Error()),
