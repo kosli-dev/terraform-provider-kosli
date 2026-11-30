@@ -384,7 +384,7 @@ func buildActionRequest(ctx context.Context, data *actionResourceModel) (*client
 	return &client.ActionRequest{
 		Name: data.Name.ValueString(),
 		// Type is always "env": the API stores flow actions but never fires them.
-		Type:         "env",
+		Type:         client.ActionTypeEnv,
 		Environments: environments,
 		Triggers:     triggers,
 		Targets:      targets,

@@ -28,7 +28,7 @@ func TestListActions_Success(t *testing.T) {
 		if r.Method != http.MethodGet {
 			t.Errorf("expected GET, got %s", r.Method)
 		}
-		if !strings.Contains(r.URL.Path, "/organizations/test-org/environments_notifications") {
+		if r.URL.Path != "/actions/test-org" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 
@@ -116,7 +116,7 @@ func TestGetActionByNumber_Success(t *testing.T) {
 		if r.Method != http.MethodGet {
 			t.Errorf("expected GET, got %s", r.Method)
 		}
-		if !strings.Contains(r.URL.Path, "/organizations/test-org/environments_notifications/1") {
+		if r.URL.Path != "/actions/test-org/1" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 
@@ -207,6 +207,61 @@ func TestGetActionByName_Success(t *testing.T) {
 	}
 }
 
+func TestGetActionByName_SkipsFlowActionWithSameName(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`[
+			{"name": "compliance-alerts", "type": "flow", "number": 1, "flows": ["backend"], "triggers": [], "targets": []},
+			{"name": "compliance-alerts", "type": "env", "number": 2, "environments": ["production"], "triggers": [], "targets": []}
+		]`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient("test-token", "test-org",
+		WithBaseURL(server.URL),
+		WithAPIPath(""),
+	)
+	if err != nil {
+		t.Fatalf("failed to create client: %v", err)
+	}
+
+	actions, err := client.ListActions(context.Background())
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if len(actions) != 2 || len(actions[0].Flows) != 1 {
+		t.Errorf("expected ListActions to return both actions with flows, got %+v", actions)
+	}
+
+	action, err := client.GetActionByName(context.Background(), "compliance-alerts")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if action.Number != 2 {
+		t.Errorf("expected the environment action (number 2), got number %d", action.Number)
+	}
+}
+
+func TestGetActionByName_OnlyFlowActionIsNotFound(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`[{"name": "compliance-alerts", "type": "flow", "number": 1, "flows": ["backend"], "triggers": [], "targets": []}]`))
+	}))
+	defer server.Close()
+
+	client, err := NewClient("test-token", "test-org",
+		WithBaseURL(server.URL),
+		WithAPIPath(""),
+	)
+	if err != nil {
+		t.Fatalf("failed to create client: %v", err)
+	}
+
+	if _, err := client.GetActionByName(context.Background(), "compliance-alerts"); !IsNotFound(err) {
+		t.Errorf("expected a not-found error, got %v", err)
+	}
+}
+
 func TestGetActionByName_NotFound(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -239,7 +294,7 @@ func TestCreateOrUpdateAction_Success(t *testing.T) {
 		if r.Method != http.MethodPut {
 			t.Errorf("expected PUT, got %s", r.Method)
 		}
-		if !strings.Contains(r.URL.Path, "/organizations/test-org/environments_notifications") {
+		if r.URL.Path != "/actions/test-org/environments" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 		if !strings.Contains(r.Header.Get("Content-Type"), "application/json") {
@@ -377,7 +432,7 @@ func TestUpdateAction_Success(t *testing.T) {
 			t.Errorf("expected PUT, got %s", r.Method)
 		}
 		// Must use the numbered path to update in-place
-		if !strings.Contains(r.URL.Path, "/organizations/test-org/environments_notifications/1") {
+		if r.URL.Path != "/actions/test-org/environments/1" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 
@@ -451,7 +506,7 @@ func TestDeleteAction_Success(t *testing.T) {
 		if r.Method != http.MethodDelete {
 			t.Errorf("expected DELETE, got %s", r.Method)
 		}
-		if !strings.Contains(r.URL.Path, "/organizations/test-org/environments_notifications/1") {
+		if r.URL.Path != "/actions/test-org/1" {
 			t.Errorf("unexpected path: %s", r.URL.Path)
 		}
 
