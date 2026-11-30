@@ -4,11 +4,16 @@ import (
 	"context"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
@@ -61,6 +66,66 @@ func TestKosliProvider_Schema(t *testing.T) {
 	// Verify api_token exists (sensitivity is defined in schema)
 	if _, ok := attrs["api_token"]; !ok {
 		t.Error("Expected api_token attribute to exist")
+	}
+}
+
+func TestKosliProvider_Schema_TimeoutValidation(t *testing.T) {
+	ctx := context.Background()
+	resp := &provider.SchemaResponse{}
+	(&KosliProvider{}).Schema(ctx, provider.SchemaRequest{}, resp)
+
+	attr, ok := resp.Schema.Attributes["timeout"].(schema.Int64Attribute)
+	if !ok {
+		t.Fatalf("expected timeout to be an Int64Attribute, got %T", resp.Schema.Attributes["timeout"])
+	}
+	if len(attr.Validators) == 0 {
+		t.Fatal("expected timeout to have a validator")
+	}
+
+	tests := []struct {
+		name      string
+		value     types.Int64
+		wantError bool
+	}{
+		{"zero", types.Int64Value(0), true},
+		{"negative", types.Int64Value(-5), true},
+		{"one", types.Int64Value(1), false},
+		{"default", types.Int64Value(30), false},
+		{"unset", types.Int64Null(), false},
+		{"unknown", types.Int64Unknown(), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			vResp := &validator.Int64Response{}
+			for _, v := range attr.Validators {
+				v.ValidateInt64(ctx, validator.Int64Request{
+					Path:        path.Root("timeout"),
+					ConfigValue: tt.value,
+				}, vResp)
+			}
+			if got := vResp.Diagnostics.HasError(); got != tt.wantError {
+				t.Errorf("timeout %s: error = %v, want %v (%v)", tt.value, got, tt.wantError, vResp.Diagnostics)
+			}
+		})
+	}
+}
+
+func TestResolveTimeout(t *testing.T) {
+	tests := []struct {
+		name  string
+		value types.Int64
+		want  time.Duration
+	}{
+		{"configured", types.Int64Value(60), 60 * time.Second},
+		{"unset", types.Int64Null(), 30 * time.Second},
+		{"unknown", types.Int64Unknown(), 30 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := resolveTimeout(tt.value); got != tt.want {
+				t.Errorf("resolveTimeout(%s) = %s, want %s", tt.value, got, tt.want)
+			}
+		})
 	}
 }
 

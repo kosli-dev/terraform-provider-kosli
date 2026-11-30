@@ -6,11 +6,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/list"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/kosli-dev/terraform-provider-kosli/pkg/client"
 )
@@ -67,8 +69,11 @@ func (p *KosliProvider) Schema(ctx context.Context, req provider.SchemaRequest, 
 				Optional:    true,
 			},
 			"timeout": schema.Int64Attribute{
-				Description: "HTTP client timeout in seconds. Defaults to 30 seconds.",
+				Description: "HTTP client timeout in seconds. Must be at least 1. Defaults to 30 seconds.",
 				Optional:    true,
+				Validators: []validator.Int64{
+					int64validator.AtLeast(1),
+				},
 			},
 		},
 	}
@@ -120,11 +125,7 @@ func (p *KosliProvider) Configure(ctx context.Context, req provider.ConfigureReq
 		return
 	}
 
-	// Determine timeout
-	timeout := DefaultTimeout * time.Second
-	if !config.Timeout.IsNull() {
-		timeout = time.Duration(config.Timeout.ValueInt64()) * time.Second
-	}
+	timeout := resolveTimeout(config.Timeout)
 
 	// Create API client with options
 	var opts []client.ClientOption
@@ -213,6 +214,16 @@ func New(version string) func() provider.Provider {
 			version: version,
 		}
 	}
+}
+
+// resolveTimeout returns the configured HTTP timeout, or the default when the
+// attribute is unset or not yet known. An unknown value reads as zero, which
+// the API client rejects.
+func resolveTimeout(configValue types.Int64) time.Duration {
+	if configValue.IsNull() || configValue.IsUnknown() {
+		return DefaultTimeout * time.Second
+	}
+	return time.Duration(configValue.ValueInt64()) * time.Second
 }
 
 // getConfigValue returns the value from the config if set, otherwise falls back to environment variable.
