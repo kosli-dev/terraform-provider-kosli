@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -51,7 +52,8 @@ func notFoundServer(t *testing.T) *httptest.Server {
 	return server
 }
 
-func serverErrorServer(t *testing.T) *httptest.Server {
+// badRequestServer answers 400 and not 5xx, which the client would retry.
+func badRequestServer(t *testing.T) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -93,7 +95,7 @@ func TestResourceRead_OtherErrorKeepsState(t *testing.T) {
 	for name, build := range goneResources {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
-			c, state := goneTestState(t, build(nil), serverErrorServer(t))
+			c, state := goneTestState(t, build(nil), badRequestServer(t))
 			resp := &resource.ReadResponse{State: state}
 
 			build(c).Read(ctx, resource.ReadRequest{State: state}, resp)
@@ -145,5 +147,76 @@ func TestCustomAttestationTypeResource_Read_ArchivedRemovesFromState(t *testing.
 	}
 	if !resp.State.Raw.IsNull() {
 		t.Errorf("expected the archived type to be removed from state, got %v", resp.State.Raw)
+	}
+}
+
+func TestIsArchivedTypeError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"create over archived", &client.APIError{StatusCode: 403, Message: "Cannot update archived custom attestation-type 'gone'"}, true},
+		{"archive twice", &client.APIError{StatusCode: 403, Message: "Custom attestation type 'gone is already archived"}, true},
+		{"no permission", &client.APIError{StatusCode: 403, Message: "User 'bot' doesn't have permission to archive custom attestation type 'gone'"}, false},
+		{"not found", &client.APIError{StatusCode: 404, Message: "Custom attestation type 'gone' does not exist for org 'test-org'"}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isArchivedTypeError(tt.err); got != tt.want {
+				t.Errorf("isArchivedTypeError(%q) = %v, want %v", tt.err, got, tt.want)
+			}
+		})
+	}
+}
+
+func forbiddenServer(t *testing.T, message string) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		json.NewEncoder(w).Encode(map[string]string{"message": message})
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestCustomAttestationTypeResource_Delete_AlreadyArchivedSucceeds(t *testing.T) {
+	ctx := context.Background()
+	c, state := goneTestState(t, &customAttestationTypeResource{}, forbiddenServer(t, "Custom attestation type 'gone is already archived"))
+	resp := &resource.DeleteResponse{State: state}
+
+	(&customAttestationTypeResource{client: c}).Delete(ctx, resource.DeleteRequest{State: state}, resp)
+
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics.Errors())
+	}
+}
+
+func TestCustomAttestationTypeResource_Delete_NoPermissionFails(t *testing.T) {
+	ctx := context.Background()
+	c, state := goneTestState(t, &customAttestationTypeResource{}, forbiddenServer(t, "User 'bot' doesn't have permission to archive custom attestation type 'gone'"))
+	resp := &resource.DeleteResponse{State: state}
+
+	(&customAttestationTypeResource{client: c}).Delete(ctx, resource.DeleteRequest{State: state}, resp)
+
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("expected an error diagnostic for a permission failure")
+	}
+}
+
+func TestCustomAttestationTypeResource_Create_ArchivedNameAddsHint(t *testing.T) {
+	ctx := context.Background()
+	r := &customAttestationTypeResource{}
+	c, state := goneTestState(t, r, forbiddenServer(t, "Cannot update archived custom attestation-type 'gone'"))
+	resp := &resource.CreateResponse{State: state}
+
+	(&customAttestationTypeResource{client: c}).Create(ctx, resource.CreateRequest{Plan: tfsdk.Plan{Schema: state.Schema, Raw: state.Raw}}, resp)
+
+	if !resp.Diagnostics.HasError() {
+		t.Fatal("expected an error diagnostic")
+	}
+	if detail := resp.Diagnostics.Errors()[0].Detail(); !strings.Contains(detail, "use a different `name`") {
+		t.Errorf("expected the archived-name hint, got: %s", detail)
 	}
 }

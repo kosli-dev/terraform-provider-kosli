@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -166,6 +167,17 @@ func (r *customAttestationTypeResource) Configure(ctx context.Context, req resou
 	r.client = client
 }
 
+// archivedTypeNameHint is appended to the error Kosli returns when a type of
+// the same name exists and is archived.
+const archivedTypeNameHint = " An archived custom attestation type keeps its name and cannot be changed or unarchived: use a different `name`."
+
+// isArchivedTypeError reports whether Kosli refused a request because the
+// custom attestation type is archived. Kosli answers 403 for a permission
+// failure too, so the message has to tell them apart.
+func isArchivedTypeError(err error) bool {
+	return client.IsForbidden(err) && strings.Contains(strings.ToLower(err.Error()), "archived")
+}
+
 // Create creates the resource and sets the initial Terraform state.
 func (r *customAttestationTypeResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
@@ -185,10 +197,11 @@ func (r *customAttestationTypeResource) Create(ctx context.Context, req resource
 
 	// Call API to create the custom attestation type
 	if err := r.client.CreateCustomAttestationType(ctx, createReq); err != nil {
-		resp.Diagnostics.AddError(
-			"Error Creating Custom Attestation Type",
-			fmt.Sprintf("Could not create custom attestation type %q: %s", data.Name.ValueString(), err.Error()),
-		)
+		detail := fmt.Sprintf("Could not create custom attestation type %q: %s", data.Name.ValueString(), err.Error())
+		if isArchivedTypeError(err) {
+			detail += archivedTypeNameHint
+		}
+		resp.Diagnostics.AddError("Error Creating Custom Attestation Type", detail)
 		return
 	}
 
@@ -283,10 +296,11 @@ func (r *customAttestationTypeResource) Update(ctx context.Context, req resource
 
 	// Call API to create new version
 	if err := r.client.CreateCustomAttestationType(ctx, createReq); err != nil {
-		resp.Diagnostics.AddError(
-			"Error Updating Custom Attestation Type",
-			fmt.Sprintf("Could not update custom attestation type %q: %s", data.Name.ValueString(), err.Error()),
-		)
+		detail := fmt.Sprintf("Could not update custom attestation type %q: %s", data.Name.ValueString(), err.Error())
+		if isArchivedTypeError(err) {
+			detail += archivedTypeNameHint
+		}
+		resp.Diagnostics.AddError("Error Updating Custom Attestation Type", detail)
 		return
 	}
 
@@ -324,7 +338,7 @@ func (r *customAttestationTypeResource) Delete(ctx context.Context, req resource
 
 	// Archive the custom attestation type
 	if err := r.client.ArchiveCustomAttestationType(ctx, data.Name.ValueString()); err != nil {
-		if client.IsNotFound(err) {
+		if client.IsNotFound(err) || isArchivedTypeError(err) {
 			return
 		}
 		resp.Diagnostics.AddError(
