@@ -29,7 +29,7 @@ COVERAGE_OUT=coverage.out
 # JUnit XML output for `kosli attest junit`
 JUNIT_DIR=test-results
 
-.PHONY: all build clean test test-junit test-coverage testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install docs help default
+.PHONY: all build clean test test-junit test-coverage testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install docs list-examples help default
 
 # Default target
 default: build
@@ -275,6 +275,16 @@ docs:
 		exit 1; \
 	fi
 
+# Print the example directories CI validates, as a JSON array: every directory
+# under examples/ holding a .tf or .tfquery.hcl file.
+list-examples:
+	@dirs=$$(find examples -type f \( -name '*.tf' -o -name '*.tfquery.hcl' \) -exec dirname {} \; | sort -u); \
+	if [ -z "$$dirs" ]; then \
+		echo "No example directories found under examples/" >&2; \
+		exit 1; \
+	fi; \
+	printf '%s\n' "$$dirs" | jq -R . | jq -sc .
+
 # Alias for all
 all: build
 
@@ -347,6 +357,7 @@ help:
 	@echo ""
 	@echo "Documentation targets:"
 	@echo "  docs          Generate provider documentation (requires tfplugindocs)"
+	@echo "  list-examples Print the example directories CI validates, as a JSON array"
 	@echo ""
 	@echo "Other targets:"
 	@echo "  help          Display this help information"

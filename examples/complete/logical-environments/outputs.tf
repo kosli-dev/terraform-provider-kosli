@@ -89,12 +89,12 @@ output "environment_summary" {
     total_physical_environments = 7 # 5 prod + 2 staging
     total_logical_environments  = 8 # all combinations created
     production_aggregations = {
-      all_prod       = length(kosli_logical_environment.production_all.included_environments)
-      us_region      = length(kosli_logical_environment.production_us.included_environments)
-      eu_region      = length(kosli_logical_environment.production_eu.included_environments)
-      kubernetes     = length(kosli_logical_environment.production_kubernetes.included_environments)
-      containers     = length(kosli_logical_environment.production_containers.included_environments)
-      serverless     = length(kosli_logical_environment.production_serverless.included_environments)
+      all_prod   = length(kosli_logical_environment.production_all.included_environments)
+      us_region  = length(kosli_logical_environment.production_us.included_environments)
+      eu_region  = length(kosli_logical_environment.production_eu.included_environments)
+      kubernetes = length(kosli_logical_environment.production_kubernetes.included_environments)
+      containers = length(kosli_logical_environment.production_containers.included_environments)
+      serverless = length(kosli_logical_environment.production_serverless.included_environments)
     }
   }
 }
