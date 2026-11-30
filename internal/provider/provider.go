@@ -125,11 +125,7 @@ func (p *KosliProvider) Configure(ctx context.Context, req provider.ConfigureReq
 		return
 	}
 
-	// Determine timeout
-	timeout := DefaultTimeout * time.Second
-	if !config.Timeout.IsNull() {
-		timeout = time.Duration(config.Timeout.ValueInt64()) * time.Second
-	}
+	timeout := resolveTimeout(config.Timeout)
 
 	// Create API client with options
 	var opts []client.ClientOption
@@ -218,6 +214,16 @@ func New(version string) func() provider.Provider {
 			version: version,
 		}
 	}
+}
+
+// resolveTimeout returns the configured HTTP timeout, or the default when the
+// attribute is unset or not yet known. An unknown value reads as zero, which
+// the API client rejects.
+func resolveTimeout(configValue types.Int64) time.Duration {
+	if configValue.IsNull() || configValue.IsUnknown() {
+		return DefaultTimeout * time.Second
+	}
+	return time.Duration(configValue.ValueInt64()) * time.Second
 }
 
 // getConfigValue returns the value from the config if set, otherwise falls back to environment variable.

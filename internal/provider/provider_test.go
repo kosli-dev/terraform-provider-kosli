@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -104,6 +105,25 @@ func TestKosliProvider_Schema_TimeoutValidation(t *testing.T) {
 			}
 			if got := vResp.Diagnostics.HasError(); got != tt.wantError {
 				t.Errorf("timeout %s: error = %v, want %v (%v)", tt.value, got, tt.wantError, vResp.Diagnostics)
+			}
+		})
+	}
+}
+
+func TestResolveTimeout(t *testing.T) {
+	tests := []struct {
+		name  string
+		value types.Int64
+		want  time.Duration
+	}{
+		{"configured", types.Int64Value(60), 60 * time.Second},
+		{"unset", types.Int64Null(), 30 * time.Second},
+		{"unknown", types.Int64Unknown(), 30 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := resolveTimeout(tt.value); got != tt.want {
+				t.Errorf("resolveTimeout(%s) = %s, want %s", tt.value, got, tt.want)
 			}
 		})
 	}
