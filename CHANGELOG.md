@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.14.2 (December 1, 2026)
+
+NOTES:
+
+* data_source/kosli_action: Looking up an action by name now matches only actions of type `env`, even though the underlying Kosli API lists actions of every type; a flow action sharing a name with an environment action can no longer be returned as the environment action [GH-331]
+* resource/kosli_action: Reading or importing an action by name now matches only actions of type `env`, even though the underlying Kosli API lists actions of every type; a flow action sharing a name with an environment action can no longer be read or imported as the environment action [GH-331]
+
+BUG FIXES:
+
+* provider: Rejected a `timeout` below 1 during validation, instead of failing every plan with an unclear "Unable to Create Kosli API Client" error [GH-344]
+* provider: Fixed `terraform plan` failing with "timeout must be greater than 0" when `timeout` depends on a value unknown at plan time, by falling back to the default timeout instead [GH-344]
+* docs: Documented that destroying a `kosli_custom_attestation_type` archives it, and that an archived type's name can not be reused [GH-345]
+* resource/kosli_custom_attestation_type: Removed an archived custom attestation type from state instead of failing every plan, apply and destroy [GH-345]
+* resource/kosli_custom_attestation_type: Fixed destroy failing when the type was already archived outside Terraform, and added a clearer error when a create or update is refused because its name belongs to an archived type [GH-345]
+* resource/kosli_environment: Removed an archived environment from state instead of failing every plan, apply and destroy [GH-345]
+* resource/kosli_logical_environment: Removed an archived logical environment from state instead of failing every plan, apply and destroy [GH-345]
+
 ## v0.14.1 (November 26, 2026)
 
 IMPROVEMENTS:
