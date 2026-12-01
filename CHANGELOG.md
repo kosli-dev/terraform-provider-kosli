@@ -4,6 +4,7 @@
 
 NOTES:
 
+* data_source/kosli_action: Looking up an action by name now matches only actions of type `env`, even though the underlying Kosli API lists actions of every type; a flow action sharing a name with an environment action can no longer be returned as the environment action [GH-331]
 * resource/kosli_action: Reading or importing an action by name now matches only actions of type `env`, even though the underlying Kosli API lists actions of every type; a flow action sharing a name with an environment action can no longer be read or imported as the environment action [GH-331]
 
 BUG FIXES:
