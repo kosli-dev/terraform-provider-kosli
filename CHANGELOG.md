@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.2 (December 1, 2026)
+## v0.14.2 (December 1, 2026)
 
 NOTES:
 
