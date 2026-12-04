@@ -1,20 +1,41 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-The provider is pre-1.0, so security fixes ship only in the latest release. Please upgrade to the [latest release](https://github.com/kosli-dev/terraform-provider-kosli/releases/latest) and check that the issue still reproduces before reporting it.
+The provider is pre-1.0, so fixes ship only in the latest release.
 
-## Reporting a Vulnerability
+If you find a problem in an older release, check the latest one first.
 
-Please email reports to security@kosli.com rather than opening a public issue or pull request. This repository is public, so anything raised here is disclosed to everyone at the moment it reaches us. Give us reasonable time to ship a fix before you disclose publicly.
+## Reporting a vulnerability
 
-Please include:
-* A clear description of the vulnerability and the affected provider version
-* Steps to reproduce, ideally a minimal Terraform configuration
-* The potential impact
-* Any supporting evidence, such as logs or a proof of concept
+Report it privately, in one of two ways:
 
-Before you attach configurations, logs or state, remove API tokens and webhook URLs. Terraform state and `TF_LOG` output can contain these values in plain text.
+- through GitHub: [open a security advisory](https://github.com/kosli-dev/terraform-provider-kosli/security/advisories/new)
+- by email to [security@kosli.com](mailto:security@kosli.com), if you don't have a GitHub account. We open the private advisory for you.
+
+Please don't use a public issue, pull request or discussion. This repository is public, and anything posted there is seen by everyone at once. A GitHub security advisory is private between you and the maintainers until we publish it.
+
+Say what the problem is, how to reproduce it, and what you think it lets someone do. Include the provider version and a minimal Terraform configuration. Remove API tokens and webhook URLs first. Terraform state and `TF_LOG` output hold them in plain text. Screenshots, logs or a proof of concept help too.
+
+You are welcome to propose a CVSS v3.1 vector. We set the one we publish, and if ours differs from yours we tell you why.
+
+## What happens next
+
+We reply, tell you what we decided and why, and fix what needs fixing. For a confirmed vulnerability we publish the advisory once a fixed release is available, request a CVE where the issue warrants one, and credit you on the advisory if you want us to.
+
+Please give us reasonable time to ship a fix before you say anything in public.
+
+## Vulnerabilities in the Kosli platform
+
+This repository is a tool you download and run yourself. If you find a vulnerability in the Kosli platform (app.kosli.com, app.us.kosli.com and their APIs), including one you found while using this tool, email [security@kosli.com](mailto:security@kosli.com) rather than opening an issue or advisory in this repository.
+
+## Bug bounty
+
+There is no bug bounty for this repository, and reports about it don't qualify for a payment.
+
+Kosli does run a paid bug bounty for the platform and for www.kosli.com. The scope, rates and conditions are at <https://www.kosli.com/vulnerability-disclosure>. A platform finding posted in public, here or anywhere else, does not qualify.
+
+Reports about this repository are still welcome, and we would rather hear about a problem than not.
 
 ## Scope
 
@@ -23,24 +44,10 @@ In scope:
 * The Go API client (`pkg/client`)
 * Release artifacts and their signatures, and the workflows that build them
 
-Report vulnerabilities in the Kosli platform itself (app.kosli.com and its APIs) through the platform programme described below, not against this provider.
-
-## Bug Bounty
-
-Kosli runs a paid bug bounty for its production platform, **app.kosli.com** and its supporting APIs, and for **www.kosli.com**. The scope, testing guidelines, eligibility criteria and bounty rates are published at:
-
-https://www.kosli.com/vulnerability-disclosure
-
-This provider is not part of that programme, so reports against it do not qualify for payment. They are still welcome. We will acknowledge your report, assess it, tell you our determination and reasoning, fix what needs fixing, and credit you publicly, for example in the release notes, if you would like.
-
-## Verifying Releases
+## Verifying releases
 
 Each release publishes a `terraform-provider-kosli_<version>_SHA256SUMS` file and a detached GPG signature of it. Terraform verifies both when it installs the provider from the registry. To check a downloaded archive by hand:
 
 1. Fetch the Kosli public key from the `signing_keys` field of the registry download API, for example `https://registry.terraform.io/v1/providers/kosli-dev/kosli/<version>/download/linux/amd64`.
 2. Verify the signature on the checksum file with that key.
 3. Verify the archive's checksum against the checksum file.
-
-## Our Commitment
-
-Integrity is a core value at Kosli. We work fairly and openly with security researchers and communicate transparently throughout disclosure. We will acknowledge receipt, assess the finding and respond with our determination. If we classify the vulnerability differently than reported, we will explain why.
