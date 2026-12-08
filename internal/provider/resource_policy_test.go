@@ -5,6 +5,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/kosli-dev/terraform-provider-kosli/pkg/client"
 )
 
@@ -196,5 +200,36 @@ func TestMapPolicyToModel_NoVersions(t *testing.T) {
 	// latest_version and content remain zero/null — no panic
 	if data.LatestVersion.ValueInt64() != 0 {
 		t.Errorf("expected latest_version 0 when no versions, got %d", data.LatestVersion.ValueInt64())
+	}
+}
+
+// created_at is null for a policy the API reports no creation time for. An
+// update must plan it as that known null, not as "known after apply".
+func TestPolicyResource_CreatedAt_NullStaysKnownOnUpdate(t *testing.T) {
+	ctx := context.Background()
+	schemaResp := &resource.SchemaResponse{}
+	(&policyResource{}).Schema(ctx, resource.SchemaRequest{}, schemaResp)
+
+	attr, ok := schemaResp.Schema.Attributes["created_at"].(schema.StringAttribute)
+	if !ok {
+		t.Fatalf("expected created_at to be a StringAttribute, got %T", schemaResp.Schema.Attributes["created_at"])
+	}
+	if len(attr.PlanModifiers) == 0 {
+		t.Fatal("expected created_at to have a plan modifier")
+	}
+
+	req := planmodifier.StringRequest{
+		State:       tfsdk.State{Schema: schemaResp.Schema, Raw: rawWithOnlyName(ctx, schemaResp.Schema, "existing")},
+		StateValue:  types.StringNull(),
+		PlanValue:   types.StringUnknown(),
+		ConfigValue: types.StringNull(),
+	}
+	resp := &planmodifier.StringResponse{PlanValue: req.PlanValue}
+	for _, modifier := range attr.PlanModifiers {
+		modifier.PlanModifyString(ctx, req, resp)
+	}
+
+	if !resp.PlanValue.IsNull() {
+		t.Errorf("expected a known null plan value, got %s", resp.PlanValue)
 	}
 }

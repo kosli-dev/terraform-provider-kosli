@@ -272,6 +272,17 @@ func TestPolicyResource_UpgradeStateFromV0(t *testing.T) {
 	}
 }
 
+// Version 0 stored 0 for a policy whose created_at the API reported as null.
+func TestPolicyResource_UpgradeStateFromV0_ZeroCreatedAt(t *testing.T) {
+	attrs := upgradeThroughProvider(t, "kosli_policy", 0,
+		`{"content": "x", "created_at": 0, "description": null, "latest_version": 1, "name": "prod-policy"}`)
+
+	if !attrs["created_at"].IsNull() {
+		t.Errorf("expected created_at to be null, got %v", attrs["created_at"])
+	}
+	assertStringAttr(t, attrs, "name", "prod-policy")
+}
+
 // A current-version state must not go through the version 0 upgrader.
 func TestActionResource_CurrentStateIsNotUpgraded(t *testing.T) {
 	attrs := upgradeThroughProvider(t, "kosli_action", 1,
