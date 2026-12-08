@@ -25,15 +25,15 @@ type actionDataSource struct {
 
 // actionDataSourceModel describes the data source data model.
 type actionDataSourceModel struct {
-	Name           types.String  `tfsdk:"name"`
-	Environments   types.List    `tfsdk:"environments"`
-	Triggers       types.List    `tfsdk:"triggers"`
-	Emails         types.Set     `tfsdk:"emails"`
-	SlackWebhooks  types.Set     `tfsdk:"slack_webhooks"`
-	Webhooks       types.Set     `tfsdk:"webhooks"`
-	Number         types.Int64   `tfsdk:"number"`
-	CreatedBy      types.String  `tfsdk:"created_by"`
-	LastModifiedAt types.Float64 `tfsdk:"last_modified_at"`
+	Name           types.String `tfsdk:"name"`
+	Environments   types.List   `tfsdk:"environments"`
+	Triggers       types.List   `tfsdk:"triggers"`
+	Emails         types.Set    `tfsdk:"emails"`
+	SlackWebhooks  types.Set    `tfsdk:"slack_webhooks"`
+	Webhooks       types.Set    `tfsdk:"webhooks"`
+	Number         types.Int64  `tfsdk:"number"`
+	CreatedBy      types.String `tfsdk:"created_by"`
+	LastModifiedAt types.String `tfsdk:"last_modified_at"`
 }
 
 // Metadata returns the data source type name.
@@ -87,9 +87,9 @@ func (d *actionDataSource) Schema(ctx context.Context, req datasource.SchemaRequ
 				Computed:            true,
 				MarkdownDescription: "User who created the action.",
 			},
-			"last_modified_at": schema.Float64Attribute{
+			"last_modified_at": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Unix timestamp (with fractional seconds) of when the action was last modified.",
+				MarkdownDescription: "RFC3339 UTC timestamp of when the action was last modified.",
 			},
 		},
 	}
@@ -135,7 +135,7 @@ func (d *actionDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	data.Name = types.StringValue(action.Name)
 	data.Number = types.Int64Value(int64(action.Number))
 	data.CreatedBy = types.StringValue(action.CreatedBy)
-	data.LastModifiedAt = types.Float64Value(action.LastModifiedAt)
+	data.LastModifiedAt = timestampToState(action.LastModifiedAt)
 
 	environments := action.Environments
 	if environments == nil {

@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"os"
+	"regexp"
 	"testing"
 	"time"
 
@@ -24,6 +25,10 @@ import (
 var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
 	"kosli": providerserver.NewProtocol6WithError(New("test")()),
 }
+
+// testAccRFC3339UTC matches the timestamps the provider stores: RFC3339, UTC,
+// whole seconds.
+var testAccRFC3339UTC = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`)
 
 func TestKosliProvider_Metadata(t *testing.T) {
 	p := &KosliProvider{version: "test"}

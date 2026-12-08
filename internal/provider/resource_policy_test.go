@@ -165,6 +165,22 @@ func TestMapPolicyToModel_WithDescription(t *testing.T) {
 	if data.Content.ValueString() != "some yaml content" {
 		t.Errorf("expected content 'some yaml content', got %q", data.Content.ValueString())
 	}
+	if data.CreatedAt.ValueString() != "2023-11-14T22:13:20Z" {
+		t.Errorf("expected created_at 2023-11-14T22:13:20Z, got %q", data.CreatedAt.ValueString())
+	}
+}
+
+// The API reports created_at as null for a policy without one, which the
+// client decodes as zero.
+func TestMapPolicyToModel_NoCreatedAt(t *testing.T) {
+	policy := &client.Policy{Name: "test-policy"}
+
+	var data policyResourceModel
+	mapPolicyToModel(policy, &data)
+
+	if !data.CreatedAt.IsNull() {
+		t.Errorf("expected created_at to be null, got %q", data.CreatedAt.ValueString())
+	}
 }
 
 func TestMapPolicyToModel_NoVersions(t *testing.T) {

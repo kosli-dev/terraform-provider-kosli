@@ -27,7 +27,7 @@ func TestAccEnvironmentDataSource_basic(t *testing.T) {
 					resource.TestCheckResourceAttrPair(dataSourceName, "type", resourceName, "type"),
 					resource.TestCheckResourceAttrPair(dataSourceName, "description", resourceName, "description"),
 					// Verify timestamp fields are populated
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 				),
 			},
 		},
@@ -52,7 +52,7 @@ func TestAccEnvironmentDataSource_computedAttributes(t *testing.T) {
 					resource.TestCheckResourceAttr(dataSourceName, "name", rName),
 					resource.TestCheckResourceAttr(dataSourceName, "type", "ECS"),
 					resource.TestCheckResourceAttr(dataSourceName, "description", description),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 					// Verify data source matches resource
 					resource.TestCheckResourceAttrPair(dataSourceName, "name", resourceName, "name"),
 					resource.TestCheckResourceAttrPair(dataSourceName, "type", resourceName, "type"),
@@ -97,7 +97,7 @@ func TestAccEnvironmentDataSource_types(t *testing.T) {
 						Check: resource.ComposeAggregateTestCheckFunc(
 							resource.TestCheckResourceAttr(dataSourceName, "name", rName),
 							resource.TestCheckResourceAttr(dataSourceName, "type", envType),
-							resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+							resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 						),
 					},
 				},
@@ -123,7 +123,7 @@ func TestAccEnvironmentDataSource_integration(t *testing.T) {
 					// Verify source resource and data source
 					resource.TestCheckResourceAttr(dataSourceName, "name", sourceName),
 					resource.TestCheckResourceAttr(dataSourceName, "type", "K8S"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 					// Verify derived resource uses data source description
 					resource.TestCheckResourceAttr(derivedResourceName, "name", derivedName),
 					resource.TestCheckResourceAttr(derivedResourceName, "description", fmt.Sprintf("Derived from: %s", sourceName)),
@@ -148,7 +148,7 @@ func TestAccEnvironmentDataSource_nullDescription(t *testing.T) {
 					resource.TestCheckResourceAttr(dataSourceName, "name", rName),
 					resource.TestCheckResourceAttr(dataSourceName, "type", "docker"),
 					resource.TestCheckNoResourceAttr(dataSourceName, "description"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 				),
 			},
 		},

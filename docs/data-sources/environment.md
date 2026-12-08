@@ -88,8 +88,8 @@ output "production_needs_attention" {
 
 The data source exposes timestamp fields that are useful for monitoring:
 
-- `last_modified_at`: Unix timestamp of when the environment configuration was last changed
-- `last_reported_at`: Unix timestamp of when the environment last reported a snapshot (can be null if never reported)
+- `last_modified_at`: RFC3339 UTC timestamp of when the environment configuration was last changed
+- `last_reported_at`: RFC3339 UTC timestamp of when the environment last reported a snapshot (null if it has never reported)
 
 These timestamps enable you to:
 
@@ -112,7 +112,7 @@ Data sources provide read-only access to environment metadata. To modify environ
 ### Read-Only
 
 - `description` (String) The description of the environment.
-- `last_modified_at` (Number) Unix timestamp (with fractional seconds) of when the environment was last modified.
-- `last_reported_at` (Number) Unix timestamp (with fractional seconds) of when the environment was last reported. May be null if never reported.
+- `last_modified_at` (String) RFC3339 UTC timestamp of when the environment was last modified.
+- `last_reported_at` (String) RFC3339 UTC timestamp of when the environment was last reported. Null if it has never reported.
 - `tags` (Map of String) Key-value pairs tagging the environment.
 - `type` (String) The environment type (e.g., K8S, ECS, S3, docker, server, lambda, azure-apps, cloud-run).

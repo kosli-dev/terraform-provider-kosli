@@ -47,6 +47,6 @@ output "policy_content" {
 ### Read-Only
 
 - `content` (String) YAML content of the latest policy version. Null if the policy has no versions.
-- `created_at` (Number) Unix timestamp of when the policy was first created.
+- `created_at` (String) RFC3339 UTC timestamp of when the policy was first created.
 - `description` (String) Description of the policy.
 - `latest_version` (Number) The version number of the latest policy version. Null if the policy has no versions.

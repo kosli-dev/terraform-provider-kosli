@@ -141,7 +141,7 @@ func TestLogicalEnvironmentDataSourceModel_Structure(t *testing.T) {
 		Type:                 types.StringValue("logical"),
 		Description:          types.StringValue("All production environments"),
 		IncludedEnvironments: includedEnvs,
-		LastModifiedAt:       types.Float64Value(1640000000.123456),
+		LastModifiedAt:       types.StringValue("2021-12-20T11:33:20Z"),
 		Tags:                 tagsMap,
 	}
 
@@ -174,8 +174,8 @@ func TestLogicalEnvironmentDataSourceModel_Structure(t *testing.T) {
 		t.Errorf("Expected ['prod-k8s', 'prod-ecs'], got %v", envs)
 	}
 
-	if model.LastModifiedAt.ValueFloat64() != 1640000000.123456 {
-		t.Errorf("Expected LastModifiedAt to be 1640000000.123456, got %f", model.LastModifiedAt.ValueFloat64())
+	if model.LastModifiedAt.ValueString() != "2021-12-20T11:33:20Z" {
+		t.Errorf("Expected LastModifiedAt to be 2021-12-20T11:33:20Z, got %s", model.LastModifiedAt.ValueString())
 	}
 
 	if model.Tags.IsNull() {
@@ -195,7 +195,7 @@ func TestLogicalEnvironmentDataSourceModel_WithNullValues(t *testing.T) {
 		Type:                 types.StringValue("logical"),
 		Description:          types.StringNull(),
 		IncludedEnvironments: emptyList,
-		LastModifiedAt:       types.Float64Value(1640000000.0),
+		LastModifiedAt:       types.StringValue("2021-12-20T11:33:20Z"),
 	}
 
 	if model.Name.ValueString() != "test-logical" {

@@ -25,12 +25,12 @@ type environmentDataSource struct {
 
 // environmentDataSourceModel describes the data source data model.
 type environmentDataSourceModel struct {
-	Name           types.String  `tfsdk:"name"`
-	Type           types.String  `tfsdk:"type"`
-	Description    types.String  `tfsdk:"description"`
-	LastModifiedAt types.Float64 `tfsdk:"last_modified_at"`
-	LastReportedAt types.Float64 `tfsdk:"last_reported_at"`
-	Tags           types.Map     `tfsdk:"tags"`
+	Name           types.String `tfsdk:"name"`
+	Type           types.String `tfsdk:"type"`
+	Description    types.String `tfsdk:"description"`
+	LastModifiedAt types.String `tfsdk:"last_modified_at"`
+	LastReportedAt types.String `tfsdk:"last_reported_at"`
+	Tags           types.Map    `tfsdk:"tags"`
 }
 
 // Metadata returns the data source type name.
@@ -56,13 +56,13 @@ func (d *environmentDataSource) Schema(ctx context.Context, req datasource.Schem
 				Computed:            true,
 				MarkdownDescription: "The description of the environment.",
 			},
-			"last_modified_at": schema.Float64Attribute{
+			"last_modified_at": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Unix timestamp (with fractional seconds) of when the environment was last modified.",
+				MarkdownDescription: "RFC3339 UTC timestamp of when the environment was last modified.",
 			},
-			"last_reported_at": schema.Float64Attribute{
+			"last_reported_at": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Unix timestamp (with fractional seconds) of when the environment was last reported. May be null if never reported.",
+				MarkdownDescription: "RFC3339 UTC timestamp of when the environment was last reported. Null if it has never reported.",
 			},
 			"tags": schema.MapAttribute{
 				Computed:            true,
@@ -125,13 +125,11 @@ func (d *environmentDataSource) Read(ctx context.Context, req datasource.ReadReq
 		data.Description = types.StringValue(env.Description)
 	}
 
-	data.LastModifiedAt = types.Float64Value(env.LastModifiedAt)
+	data.LastModifiedAt = timestampToState(env.LastModifiedAt)
 
-	// Handle nullable LastReportedAt
-	if env.LastReportedAt == nil {
-		data.LastReportedAt = types.Float64Null()
-	} else {
-		data.LastReportedAt = types.Float64Value(*env.LastReportedAt)
+	data.LastReportedAt = types.StringNull()
+	if env.LastReportedAt != nil {
+		data.LastReportedAt = timestampToState(*env.LastReportedAt)
 	}
 
 	// Normalize nil tags to empty map to prevent drift when tags = {} is set in config.

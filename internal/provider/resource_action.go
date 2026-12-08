@@ -22,6 +22,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &actionResource{}
 var _ resource.ResourceWithImportState = &actionResource{}
+var _ resource.ResourceWithUpgradeState = &actionResource{}
 var _ resource.ResourceWithConfigValidators = &actionResource{}
 
 // NewActionResource creates a new action resource.
@@ -36,16 +37,16 @@ type actionResource struct {
 
 // actionResourceModel describes the resource data model.
 type actionResourceModel struct {
-	Name           types.String  `tfsdk:"name"`
-	Environments   types.List    `tfsdk:"environments"`
-	Triggers       types.List    `tfsdk:"triggers"`
-	WebhookURL     types.String  `tfsdk:"webhook_url"`
-	Emails         types.Set     `tfsdk:"emails"`
-	SlackWebhooks  types.Set     `tfsdk:"slack_webhooks"`
-	Webhooks       types.Set     `tfsdk:"webhooks"`
-	Number         types.Int64   `tfsdk:"number"`
-	CreatedBy      types.String  `tfsdk:"created_by"`
-	LastModifiedAt types.Float64 `tfsdk:"last_modified_at"`
+	Name           types.String `tfsdk:"name"`
+	Environments   types.List   `tfsdk:"environments"`
+	Triggers       types.List   `tfsdk:"triggers"`
+	WebhookURL     types.String `tfsdk:"webhook_url"`
+	Emails         types.Set    `tfsdk:"emails"`
+	SlackWebhooks  types.Set    `tfsdk:"slack_webhooks"`
+	Webhooks       types.Set    `tfsdk:"webhooks"`
+	Number         types.Int64  `tfsdk:"number"`
+	CreatedBy      types.String `tfsdk:"created_by"`
+	LastModifiedAt types.String `tfsdk:"last_modified_at"`
 }
 
 // Metadata returns the resource type name.
@@ -56,6 +57,8 @@ func (r *actionResource) Metadata(ctx context.Context, req resource.MetadataRequ
 // Schema defines the schema for the resource.
 func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		// Version 1 stores last_modified_at as an RFC3339 string, not a number.
+		Version: 1,
 		MarkdownDescription: "Manages a Kosli action. Actions send notifications to webhooks, Slack and email when artifact or environment events occur in the monitored environments. " +
 			"At least one of `webhook_url`, `webhooks`, `slack_webhooks` or `emails` is required.\n\n" +
 			"~> **Note:** Actions are identified internally by a server-assigned `number`. The `name` is used during import to look up the number.",
@@ -140,8 +143,8 @@ func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest,
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"last_modified_at": schema.Float64Attribute{
-				MarkdownDescription: "Unix timestamp of when the action was last modified.",
+			"last_modified_at": schema.StringAttribute{
+				MarkdownDescription: "RFC3339 UTC timestamp of when the action was last modified.",
 				Computed:            true,
 			},
 		},
@@ -163,6 +166,14 @@ func (r *actionResource) ConfigValidators(ctx context.Context) []resource.Config
 			path.MatchRoot("webhook_url"),
 			path.MatchRoot("webhooks"),
 		),
+	}
+}
+
+// UpgradeState converts last_modified_at in a version 0 state from a unix
+// timestamp to RFC3339.
+func (r *actionResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: unixTimestampStateUpgrader("last_modified_at"),
 	}
 }
 
@@ -446,7 +457,7 @@ func mapActionResponseToModel(ctx context.Context, action *client.ActionResponse
 	data.Name = types.StringValue(action.Name)
 	data.Number = types.Int64Value(int64(action.Number))
 	data.CreatedBy = types.StringValue(action.CreatedBy)
-	data.LastModifiedAt = types.Float64Value(action.LastModifiedAt)
+	data.LastModifiedAt = timestampToState(action.LastModifiedAt)
 
 	environments := action.Environments
 	if environments == nil {

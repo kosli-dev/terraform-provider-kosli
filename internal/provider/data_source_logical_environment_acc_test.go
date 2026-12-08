@@ -31,7 +31,7 @@ func TestAccLogicalEnvironmentDataSource_basic(t *testing.T) {
 					// Verify included_environments is correctly returned by API
 					resource.TestCheckResourceAttr(dataSourceName, "included_environments.#", "2"),
 					// Verify timestamp field is populated
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 					// Verify tags map is present (empty when none set)
 					resource.TestCheckResourceAttr(dataSourceName, "tags.%", "0"),
 				),
@@ -62,7 +62,7 @@ func TestAccLogicalEnvironmentDataSource_computedAttributes(t *testing.T) {
 					resource.TestCheckResourceAttr(dataSourceName, "description", description),
 					// Verify included_environments is correctly returned by API
 					resource.TestCheckResourceAttr(dataSourceName, "included_environments.#", "2"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 					// Verify data source matches resource
 					resource.TestCheckResourceAttrPair(dataSourceName, "name", resourceName, "name"),
 					resource.TestCheckResourceAttrPair(dataSourceName, "type", resourceName, "type"),
@@ -120,7 +120,7 @@ func TestAccLogicalEnvironmentDataSource_emptyIncludedEnvironments(t *testing.T)
 					resource.TestCheckResourceAttr(dataSourceName, "name", rName),
 					resource.TestCheckResourceAttr(dataSourceName, "type", "logical"),
 					resource.TestCheckResourceAttr(dataSourceName, "included_environments.#", "0"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 				),
 			},
 		},
@@ -146,7 +146,7 @@ func TestAccLogicalEnvironmentDataSource_nullDescription(t *testing.T) {
 					resource.TestCheckNoResourceAttr(dataSourceName, "description"),
 					// Verify included_environments is correctly returned by API
 					resource.TestCheckResourceAttr(dataSourceName, "included_environments.#", "2"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 				),
 			},
 		},
@@ -175,7 +175,7 @@ func TestAccLogicalEnvironmentDataSource_integration(t *testing.T) {
 					resource.TestCheckResourceAttr(dataSourceName, "type", "logical"),
 					// Verify included_environments is correctly returned by API
 					resource.TestCheckResourceAttr(dataSourceName, "included_environments.#", "2"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 					// Verify derived resource uses data source description
 					resource.TestCheckResourceAttr(derivedResourceName, "name", derivedName),
 					resource.TestCheckResourceAttr(derivedResourceName, "description", fmt.Sprintf("Derived from: %s", sourceName)),

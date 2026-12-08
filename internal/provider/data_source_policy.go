@@ -25,11 +25,11 @@ type policyDataSource struct {
 
 // policyDataSourceModel describes the data source data model.
 type policyDataSourceModel struct {
-	Name          types.String  `tfsdk:"name"`
-	Description   types.String  `tfsdk:"description"`
-	Content       types.String  `tfsdk:"content"`
-	LatestVersion types.Int64   `tfsdk:"latest_version"`
-	CreatedAt     types.Float64 `tfsdk:"created_at"`
+	Name          types.String `tfsdk:"name"`
+	Description   types.String `tfsdk:"description"`
+	Content       types.String `tfsdk:"content"`
+	LatestVersion types.Int64  `tfsdk:"latest_version"`
+	CreatedAt     types.String `tfsdk:"created_at"`
 }
 
 // Metadata returns the data source type name.
@@ -59,9 +59,9 @@ func (d *policyDataSource) Schema(ctx context.Context, req datasource.SchemaRequ
 				Computed:            true,
 				MarkdownDescription: "The version number of the latest policy version. Null if the policy has no versions.",
 			},
-			"created_at": schema.Float64Attribute{
+			"created_at": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Unix timestamp of when the policy was first created.",
+				MarkdownDescription: "RFC3339 UTC timestamp of when the policy was first created.",
 			},
 		},
 	}
@@ -112,7 +112,7 @@ func (d *policyDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		data.Description = types.StringValue(policy.Description)
 	}
 
-	data.CreatedAt = types.Float64Value(policy.CreatedAt)
+	data.CreatedAt = timestampToState(policy.CreatedAt)
 
 	if latest, ok := latestPolicyVersion(policy.Versions); ok {
 		data.LatestVersion = types.Int64Value(int64(latest.Version))

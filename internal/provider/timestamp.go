@@ -1,13 +1,18 @@
 package provider
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"math"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
 // unixToTime converts a unix timestamp with optional fractional seconds (as
@@ -66,4 +71,64 @@ func (wholeSecondTimestampValidator) ValidateString(_ context.Context, req valid
 			"Sub-second precision is not supported; the API stores whole unix seconds. Remove the fractional seconds.",
 		)
 	}
+}
+
+// unixTimestampStateUpgrader upgrades a state written before the named
+// attributes changed from unix-seconds numbers to RFC3339 strings. It rewrites
+// the raw state, so every other attribute passes through as stored.
+func unixTimestampStateUpgrader(attributes ...string) resource.StateUpgrader {
+	return resource.StateUpgrader{
+		StateUpgrader: func(_ context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+			if req.RawState == nil || req.RawState.JSON == nil {
+				resp.Diagnostics.AddError(
+					"Unable to Upgrade Resource State",
+					"The prior state has no JSON representation to upgrade. Remove the resource from the state and import it again.",
+				)
+				return
+			}
+
+			upgraded, err := upgradeUnixTimestamps(req.RawState.JSON, attributes)
+			if err != nil {
+				resp.Diagnostics.AddError(
+					"Unable to Upgrade Resource State",
+					fmt.Sprintf("Could not convert a timestamp in the prior state: %s. Remove the resource from the state and import it again.", err),
+				)
+				return
+			}
+			resp.DynamicValue = &tfprotov6.DynamicValue{JSON: upgraded}
+		},
+	}
+}
+
+// upgradeUnixTimestamps returns stateJSON with each named attribute converted
+// from a unix-seconds number to what timestampToState stores for it. An
+// attribute that is absent, null or already a string is left alone.
+func upgradeUnixTimestamps(stateJSON []byte, attributes []string) ([]byte, error) {
+	var state map[string]json.RawMessage
+	if err := json.Unmarshal(stateJSON, &state); err != nil {
+		return nil, fmt.Errorf("the prior state is not a JSON object: %w", err)
+	}
+
+	for _, attribute := range attributes {
+		raw, ok := state[attribute]
+		if !ok || string(raw) == "null" || bytes.HasPrefix(raw, []byte(`"`)) {
+			continue
+		}
+		var seconds float64
+		if err := json.Unmarshal(raw, &seconds); err != nil {
+			return nil, fmt.Errorf("%s is %s, not a number", attribute, raw)
+		}
+		converted := timestampToState(seconds)
+		if converted.IsNull() {
+			state[attribute] = json.RawMessage("null")
+			continue
+		}
+		encoded, err := json.Marshal(converted.ValueString())
+		if err != nil {
+			return nil, err
+		}
+		state[attribute] = encoded
+	}
+
+	return json.Marshal(state)
 }

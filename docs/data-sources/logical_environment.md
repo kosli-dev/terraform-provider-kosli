@@ -189,6 +189,6 @@ locals {
 
 - `description` (String) The description of the logical environment.
 - `included_environments` (List of String) List of physical environment names aggregated by this logical environment.
-- `last_modified_at` (Number) Unix timestamp (with fractional seconds) of when the logical environment was last modified.
+- `last_modified_at` (String) RFC3339 UTC timestamp of when the logical environment was last modified.
 - `tags` (Map of String) Key-value pairs tagging the logical environment.
 - `type` (String) The environment type (always `logical` for logical environments).

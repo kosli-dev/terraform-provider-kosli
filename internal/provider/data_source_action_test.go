@@ -119,7 +119,7 @@ func TestActionDataSourceModel_Structure(t *testing.T) {
 		Triggers:       trigList,
 		Number:         types.Int64Value(42),
 		CreatedBy:      types.StringValue("user@example.com"),
-		LastModifiedAt: types.Float64Value(1633123457.123),
+		LastModifiedAt: types.StringValue("2021-10-01T21:24:17Z"),
 	}
 
 	if model.Name.ValueString() != "compliance-alerts" {
@@ -131,8 +131,8 @@ func TestActionDataSourceModel_Structure(t *testing.T) {
 	if model.CreatedBy.ValueString() != "user@example.com" {
 		t.Error("Expected CreatedBy to be set correctly")
 	}
-	if model.LastModifiedAt.ValueFloat64() != 1633123457.123 {
-		t.Errorf("Expected LastModifiedAt 1633123457.123, got %f", model.LastModifiedAt.ValueFloat64())
+	if model.LastModifiedAt.ValueString() != "2021-10-01T21:24:17Z" {
+		t.Errorf("Expected LastModifiedAt 2021-10-01T21:24:17Z, got %s", model.LastModifiedAt.ValueString())
 	}
 }
 

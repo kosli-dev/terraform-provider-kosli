@@ -128,7 +128,7 @@ func TestActionResourceModel_Structure(t *testing.T) {
 		WebhookURL:     types.StringValue("https://hooks.example.com/kosli"),
 		Number:         types.Int64Value(1),
 		CreatedBy:      types.StringValue("user@example.com"),
-		LastModifiedAt: types.Float64Value(1633123457.0),
+		LastModifiedAt: types.StringValue("2021-10-01T21:24:17Z"),
 	}
 
 	if model.Name.ValueString() != "compliance-alerts" {
@@ -278,8 +278,8 @@ func TestMapActionResponseToModel_MapsAllFields(t *testing.T) {
 	if data.CreatedBy.ValueString() != "user@example.com" {
 		t.Errorf("expected CreatedBy %q, got %q", "user@example.com", data.CreatedBy.ValueString())
 	}
-	if data.LastModifiedAt.ValueFloat64() != 1633123457.0 {
-		t.Errorf("expected LastModifiedAt 1633123457.0, got %f", data.LastModifiedAt.ValueFloat64())
+	if data.LastModifiedAt.ValueString() != "2021-10-01T21:24:17Z" {
+		t.Errorf("expected LastModifiedAt 2021-10-01T21:24:17Z, got %s", data.LastModifiedAt.ValueString())
 	}
 	if data.WebhookURL.ValueString() != "https://hooks.example.com/kosli" {
 		t.Errorf("expected WebhookURL to be set, got %q", data.WebhookURL.ValueString())
