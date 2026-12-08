@@ -418,7 +418,7 @@ func TestRegoPolicyResource_Publish_Valid(t *testing.T) {
 	data := regoPolicyModel(t, regoValidFiles)
 	data.Comment = types.StringValue("first version")
 
-	diags := r.publish(context.Background(), &data)
+	diags := r.publish(context.Background(), &data, r.pollTimeout)
 	if diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
@@ -456,7 +456,7 @@ func TestRegoPolicyResource_Publish_WaitsWhilePending(t *testing.T) {
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
 
-	diags := r.publish(context.Background(), &data)
+	diags := r.publish(context.Background(), &data, r.pollTimeout)
 	if diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
@@ -470,7 +470,7 @@ func TestRegoPolicyResource_Publish_Rejected(t *testing.T) {
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, map[string]string{"policy.rego": "package policy REJECT"})
 
-	diags := r.publish(context.Background(), &data)
+	diags := r.publish(context.Background(), &data, r.pollTimeout)
 	if !diags.HasError() {
 		t.Fatal("expected an error for a rejected version")
 	}
@@ -487,7 +487,7 @@ func TestRegoPolicyResource_Publish_Failed(t *testing.T) {
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, map[string]string{"policy.rego": "package policy FAIL"})
 
-	diags := r.publish(context.Background(), &data)
+	diags := r.publish(context.Background(), &data, r.pollTimeout)
 	if !diags.HasError() {
 		t.Fatal("expected an error for a failed validation")
 	}
@@ -505,7 +505,7 @@ func TestRegoPolicyResource_Publish_TimesOutWhilePending(t *testing.T) {
 	r.pollTimeout = 20 * time.Millisecond
 	data := regoPolicyModel(t, regoValidFiles)
 
-	diags := r.publish(context.Background(), &data)
+	diags := r.publish(context.Background(), &data, r.pollTimeout)
 	if !diags.HasError() {
 		t.Fatal("expected an error when validation does not finish in time")
 	}
@@ -523,13 +523,13 @@ func TestRegoPolicyResource_Publish_MetadataOnlyKeepsVersion(t *testing.T) {
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
 	data.Name = types.StringValue("Renamed")
 	data.Description = types.StringValue("Now described")
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
@@ -548,13 +548,13 @@ func TestRegoPolicyResource_Publish_NewFilesMakeNewVersion(t *testing.T) {
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
 	changed := map[string]string{"policy.rego": "package policy\n\nallow := false\n"}
 	data.Files = regoFilesMap(t, changed)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
@@ -573,7 +573,7 @@ func TestRegoPolicyResource_Publish_KeepsConfiguredSpellings(t *testing.T) {
 	data := regoPolicyModel(t, regoValidFiles)
 	data.Description = types.StringValue("")
 
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
@@ -589,7 +589,7 @@ func TestRegoPolicyResource_Refresh_UnchangedReadsNoFiles(t *testing.T) {
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
@@ -609,7 +609,7 @@ func TestRegoPolicyResource_Refresh_DetectsFilesPublishedOutsideTerraform(t *tes
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
@@ -635,7 +635,7 @@ func TestRegoPolicyResource_Refresh_IgnoresNewerRejectedVersion(t *testing.T) {
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 	api.seed("image-provenance", "Image provenance", map[string]string{"policy.rego": "REJECT"}, client.RegoPolicyVersionStatusRejected)
@@ -769,7 +769,7 @@ func TestRegoPolicyResource_Archive(t *testing.T) {
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
@@ -798,7 +798,7 @@ func TestRegoPolicyResource_Archive_UnsupportedByServer(t *testing.T) {
 	api := &fakeRegoAPI{archiveUnsupported: true}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 
@@ -820,7 +820,7 @@ func TestRegoPolicyResource_Refresh_ArchivedReadsAsGone(t *testing.T) {
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 	api.archived = true
@@ -843,7 +843,7 @@ func TestRegoPolicyResource_Publish_UnarchivesArchivedPolicy(t *testing.T) {
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
 
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 	if api.archived || api.unarchives != 1 {
@@ -861,7 +861,7 @@ func TestRegoPolicyResource_Publish_LeavesActivePolicyAlone(t *testing.T) {
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
 
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 	if api.unarchives != 0 {
@@ -876,13 +876,13 @@ func TestRegoPolicyResource_Publish_CurrentFilesAfterRejectedVersion(t *testing.
 	api := &fakeRegoAPI{}
 	r := newRegoPolicyTestResource(t, api)
 	data := regoPolicyModel(t, regoValidFiles)
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 	api.seed("image-provenance", "Image provenance", map[string]string{"policy.rego": "REJECT"}, client.RegoPolicyVersionStatusRejected)
 
 	data.Name = types.StringValue("Renamed")
-	if diags := r.publish(context.Background(), &data); diags.HasError() {
+	if diags := r.publish(context.Background(), &data, r.pollTimeout); diags.HasError() {
 		t.Fatalf("unexpected diagnostics: %v", diags)
 	}
 

@@ -49,6 +49,12 @@ resource "kosli_rego_policy" "release_checks" {
     for name in fileset("${path.module}/policies", "**/*.rego") :
     name => file("${path.module}/policies/${name}")
   }
+
+  # How long an apply waits for Kosli to validate a new version (default 5m)
+  timeouts {
+    create = "10m"
+    update = "10m"
+  }
 }
 
 output "artifact_provenance_digest" {
@@ -66,7 +72,7 @@ Kosli stores a policy as a series of immutable versions. Publishing returns a ve
 | `valid` | Kosli accepted the bundle | Succeeds; the version becomes the policy's current version |
 | `rejected` | The policy is at fault, for example a Rego syntax error | Fails with the validator's message |
 | `failed` | Kosli could not validate the version | Fails; apply again to publish the files for another validation |
-| `pending` | Validation has not finished | Waits up to 5 minutes, then fails; apply again to keep waiting |
+| `pending` | Validation has not finished | Waits up to 5 minutes, or the time set in the `timeouts` block, then fails; apply again to keep waiting |
 
 Only a change to `files` or `input_schema` creates a new version. A change to `name` or `description` updates the policy in place, and a change to `comment` alone publishes nothing. Every update sends the whole bundle again, because Kosli has one publish call for both the files and the metadata.
 
@@ -118,6 +124,7 @@ The import reads the files of the current version into the state. `comment` is n
 
 - `comment` (String) Why this version is published. Kosli stores the comment with the version an apply creates; changing only the comment publishes nothing, and the value is not read back from Kosli.
 - `description` (String) Free-form description of the policy. Can be changed without publishing a new version.
+- `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
 
 ### Read-Only
 
@@ -127,3 +134,11 @@ The import reads the files of the current version into the state. `comment` is n
 - `entrypoint` (String) Policy package Kosli found as the entrypoint of the current version.
 - `params_schema` (String) JSON Schema, as a JSON string, that the current version declares for its params. Null when the policy declares none.
 - `version` (Number) Number of the policy's current version: the highest-numbered valid version, which is the one an evaluation runs.
+
+<a id="nestedblock--timeouts"></a>
+### Nested Schema for `timeouts`
+
+Optional:
+
+- `create` (String) How long creating the policy waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `5m`. A version still pending when the time is up fails the apply; applying again keeps waiting for the same version.
+- `update` (String) How long an update waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `5m`. A version still pending when the time is up fails the apply; applying again keeps waiting for the same version.

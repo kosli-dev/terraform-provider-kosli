@@ -22,7 +22,7 @@ Kosli stores a policy as a series of immutable versions. Publishing returns a ve
 | `valid` | Kosli accepted the bundle | Succeeds; the version becomes the policy's current version |
 | `rejected` | The policy is at fault, for example a Rego syntax error | Fails with the validator's message |
 | `failed` | Kosli could not validate the version | Fails; apply again to publish the files for another validation |
-| `pending` | Validation has not finished | Waits up to 5 minutes, then fails; apply again to keep waiting |
+| `pending` | Validation has not finished | Waits up to 5 minutes, or the time set in the `timeouts` block, then fails; apply again to keep waiting |
 
 Only a change to `files` or `input_schema` creates a new version. A change to `name` or `description` updates the policy in place, and a change to `comment` alone publishes nothing. Every update sends the whole bundle again, because Kosli has one publish call for both the files and the metadata.
 

@@ -9,7 +9,10 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/kosli-dev/terraform-provider-kosli/pkg/client"
 )
 
@@ -144,6 +147,53 @@ func TestAccRegoPolicyResource_rejected(t *testing.T) {
 	})
 }
 
+// TestAccRegoPolicyResource_timeouts tests the timeouts block: it is accepted
+// on create, and changing only the block updates the resource without
+// publishing, so the version stays.
+func TestAccRegoPolicyResource_timeouts(t *testing.T) {
+	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
+	resourceName := "kosli_rego_policy.test"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckRegoPolicyArchived(rIdentifier),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccRegoPolicyResourceConfigTimeouts(rIdentifier, "10m", "10m"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "version", "1"),
+					resource.TestCheckResourceAttr(resourceName, "timeouts.create", "10m"),
+					resource.TestCheckResourceAttr(resourceName, "timeouts.update", "10m"),
+				),
+			},
+			{
+				Config: testAccRegoPolicyResourceConfigTimeouts(rIdentifier, "10m", "15m"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(resourceName, tfjsonpath.New("version"), knownvalue.Int64Exact(1)),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "version", "1"),
+					resource.TestCheckResourceAttr(resourceName, "timeouts.update", "15m"),
+				),
+			},
+			{
+				ResourceName:                         resourceName,
+				ImportState:                          true,
+				ImportStateId:                        rIdentifier,
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "identifier",
+				// An import reads the policy, not the configuration, and Kosli
+				// keeps the comment with the version.
+				ImportStateVerifyIgnore: []string{"timeouts", "comment"},
+			},
+		},
+	})
+}
+
 // TestAccRegoPolicyResource_recreateArchived tests that creating a policy
 // whose identifier belongs to an archived policy unarchives it and continues
 // its version numbers.
@@ -204,6 +254,26 @@ func testAccCheckRegoPolicyArchived(identifier string) resource.TestCheckFunc {
 
 // testAccRegoPolicyResourceConfig returns a single-file policy configuration.
 // An empty description leaves the attribute unset.
+func testAccRegoPolicyResourceConfigTimeouts(identifier, create, update string) string {
+	return fmt.Sprintf(`
+resource "kosli_rego_policy" "test" {
+  identifier   = %[1]q
+  name         = "Policy with timeouts"
+  input_schema = "trail"
+  comment      = "Published by the provider acceptance tests"
+
+  files = {
+    "policy.rego" = %[2]q
+  }
+
+  timeouts {
+    create = %[3]q
+    update = %[4]q
+  }
+}
+`, identifier, testAccRegoPolicySource, create, update)
+}
+
 func testAccRegoPolicyResourceConfig(identifier, name, description, source string) string {
 	descriptionLine := ""
 	if description != "" {
