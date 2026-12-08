@@ -29,6 +29,12 @@ resource "kosli_rego_policy" "release_checks" {
     for name in fileset("${path.module}/policies", "**/*.rego") :
     name => file("${path.module}/policies/${name}")
   }
+
+  # How long an apply waits for Kosli to validate a new version (default 5m)
+  timeouts {
+    create = "10m"
+    update = "10m"
+  }
 }
 
 output "artifact_provenance_digest" {

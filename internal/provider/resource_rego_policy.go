@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -25,7 +26,7 @@ const (
 	// regoPolicyPollInterval is the wait between two reads of a pending version.
 	regoPolicyPollInterval = 2 * time.Second
 	// regoPolicyPollTimeout is how long an apply waits for Kosli to validate
-	// a published version.
+	// a published version, unless the timeouts block says otherwise.
 	regoPolicyPollTimeout = 5 * time.Minute
 )
 
@@ -51,18 +52,19 @@ type regoPolicyResource struct {
 
 // regoPolicyResourceModel describes the resource data model.
 type regoPolicyResourceModel struct {
-	Identifier   types.String `tfsdk:"identifier"`
-	Name         types.String `tfsdk:"name"`
-	Description  types.String `tfsdk:"description"`
-	InputSchema  types.String `tfsdk:"input_schema"`
-	Comment      types.String `tfsdk:"comment"`
-	Files        types.Map    `tfsdk:"files"`
-	Version      types.Int64  `tfsdk:"version"`
-	Digest       types.String `tfsdk:"digest"`
-	Entrypoint   types.String `tfsdk:"entrypoint"`
-	ParamsSchema types.String `tfsdk:"params_schema"`
-	CreatedAt    types.String `tfsdk:"created_at"`
-	CreatedBy    types.String `tfsdk:"created_by"`
+	Identifier   types.String   `tfsdk:"identifier"`
+	Name         types.String   `tfsdk:"name"`
+	Description  types.String   `tfsdk:"description"`
+	InputSchema  types.String   `tfsdk:"input_schema"`
+	Comment      types.String   `tfsdk:"comment"`
+	Files        types.Map      `tfsdk:"files"`
+	Version      types.Int64    `tfsdk:"version"`
+	Digest       types.String   `tfsdk:"digest"`
+	Entrypoint   types.String   `tfsdk:"entrypoint"`
+	ParamsSchema types.String   `tfsdk:"params_schema"`
+	CreatedAt    types.String   `tfsdk:"created_at"`
+	CreatedBy    types.String   `tfsdk:"created_by"`
+	Timeouts     timeouts.Value `tfsdk:"timeouts"`
 }
 
 // Metadata returns the resource type name.
@@ -160,7 +162,37 @@ func (r *regoPolicyResource) Schema(ctx context.Context, req resource.SchemaRequ
 				},
 			},
 		},
+
+		Blocks: map[string]schema.Block{
+			"timeouts": timeouts.Block(ctx, timeouts.Opts{
+				Create:            true,
+				Update:            true,
+				CreateDescription: regoPolicyTimeoutDescription("creating the policy"),
+				UpdateDescription: regoPolicyTimeoutDescription("an update"),
+			}),
+		},
 	}
+}
+
+// regoPolicyTimeoutDescription describes one timeout of the timeouts block.
+func regoPolicyTimeoutDescription(operation string) string {
+	return fmt.Sprintf("How long %s waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `%s`. "+
+		"A version still pending when the time is up fails the apply; applying again keeps waiting for the same version. "+
+		"This bounds the wait only: each request to Kosli, the publish included, is bounded by the provider's `timeout`.",
+		operation, formatTimeout(regoPolicyPollTimeout))
+}
+
+// formatTimeout renders a duration the way a timeouts block takes it, without
+// the zero units time.Duration prints ("5m" and not "5m0s").
+func formatTimeout(d time.Duration) string {
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
 }
 
 // Configure adds the provider configured client to the resource.
@@ -197,7 +229,24 @@ func (r *regoPolicyResource) ModifyPlan(ctx context.Context, req resource.Modify
 	}
 
 	keepRegoPolicyBundleAttributes(&plan, &state)
+	if regoPolicyPublishesNothing(&plan, &state) {
+		plan.Version = state.Version
+	}
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// regoPolicyPublishesNothing reports whether plan asks Kosli for what state
+// already holds, which is the case when only the timeouts block changed. Such
+// an update makes no API call: a publish could store a new version, since
+// Kosli does so when the newest version is rejected or failed.
+func regoPolicyPublishesNothing(plan, state *regoPolicyResourceModel) bool {
+	return !state.Version.IsNull() &&
+		plan.Identifier.Equal(state.Identifier) &&
+		plan.Name.Equal(state.Name) &&
+		plan.Description.Equal(state.Description) &&
+		plan.InputSchema.Equal(state.InputSchema) &&
+		plan.Comment.Equal(state.Comment) &&
+		plan.Files.Equal(state.Files)
 }
 
 // keepRegoPolicyBundleAttributes copies the attributes that follow from the
@@ -226,7 +275,13 @@ func (r *regoPolicyResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	resp.Diagnostics.Append(r.publish(ctx, &data)...)
+	timeout, diags := data.Timeouts.Create(ctx, r.pollTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(r.publish(ctx, &data, timeout)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -268,7 +323,24 @@ func (r *regoPolicyResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
-	resp.Diagnostics.Append(r.publish(ctx, &data)...)
+	var state regoPolicyResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if regoPolicyPublishesNothing(&data, &state) {
+		state.Timeouts = data.Timeouts
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+		return
+	}
+
+	timeout, diags := data.Timeouts.Update(ctx, r.pollTimeout)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	resp.Diagnostics.Append(r.publish(ctx, &data, timeout)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -323,8 +395,8 @@ func (r *regoPolicyResource) ImportState(ctx context.Context, req resource.Impor
 
 // publish sends the model's bundle and metadata, waits for the returned
 // version to be validated, and writes the outcome into the model. A version
-// that is rejected, failed or still pending at the timeout is an error.
-func (r *regoPolicyResource) publish(ctx context.Context, data *regoPolicyResourceModel) diag.Diagnostics {
+// that is rejected, failed or still pending after timeout is an error.
+func (r *regoPolicyResource) publish(ctx context.Context, data *regoPolicyResourceModel, timeout time.Duration) diag.Diagnostics {
 	var diags diag.Diagnostics
 	identifier := data.Identifier.ValueString()
 
@@ -352,7 +424,7 @@ func (r *regoPolicyResource) publish(ctx context.Context, data *regoPolicyResour
 		return diags
 	}
 
-	version, err = r.waitForValidation(ctx, identifier, version)
+	version, err = r.waitForValidation(ctx, identifier, version, timeout)
 	if err != nil {
 		diags.AddError("Error Reading Rego Policy Version", fmt.Sprintf(
 			"Could not read version %d of rego policy %q while waiting for its validation: %s", version.Version, identifier, err.Error()))
@@ -374,7 +446,7 @@ func (r *regoPolicyResource) publish(ctx context.Context, data *regoPolicyResour
 	default:
 		diags.AddError("Rego Policy Version Still Pending", fmt.Sprintf(
 			"Version %d of rego policy %q is still pending after %s (status %q). Apply again to keep waiting; the version is not published twice.",
-			version.Version, identifier, r.pollTimeout, version.Status))
+			version.Version, identifier, formatTimeout(timeout), version.Status))
 		return diags
 	}
 
@@ -402,10 +474,10 @@ func (r *regoPolicyResource) publish(ctx context.Context, data *regoPolicyResour
 	return diags
 }
 
-// waitForValidation reads the version until it leaves pending or the timeout
+// waitForValidation reads the version until it leaves pending or timeout
 // passes, and returns the last version read.
-func (r *regoPolicyResource) waitForValidation(ctx context.Context, identifier string, version *client.RegoPolicyVersion) (*client.RegoPolicyVersion, error) {
-	deadline := time.Now().Add(r.pollTimeout)
+func (r *regoPolicyResource) waitForValidation(ctx context.Context, identifier string, version *client.RegoPolicyVersion, timeout time.Duration) (*client.RegoPolicyVersion, error) {
+	deadline := time.Now().Add(timeout)
 
 	for version.Status == client.RegoPolicyVersionStatusPending && time.Now().Before(deadline) {
 		timer := time.NewTimer(r.pollInterval)
