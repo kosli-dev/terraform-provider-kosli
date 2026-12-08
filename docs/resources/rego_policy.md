@@ -140,5 +140,5 @@ The import reads the files of the current version into the state. `comment` is n
 
 Optional:
 
-- `create` (String) How long creating the policy waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `5m`. A version still pending when the time is up fails the apply; applying again keeps waiting for the same version.
-- `update` (String) How long an update waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `5m`. A version still pending when the time is up fails the apply; applying again keeps waiting for the same version.
+- `create` (String) How long creating the policy waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `5m`. A version still pending when the time is up fails the apply; applying again keeps waiting for the same version. This bounds the wait only: each request to Kosli, the publish included, is bounded by the provider's `timeout`.
+- `update` (String) How long an update waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `5m`. A version still pending when the time is up fails the apply; applying again keeps waiting for the same version. This bounds the wait only: each request to Kosli, the publish included, is bounded by the provider's `timeout`.

@@ -177,7 +177,8 @@ func (r *regoPolicyResource) Schema(ctx context.Context, req resource.SchemaRequ
 // regoPolicyTimeoutDescription describes one timeout of the timeouts block.
 func regoPolicyTimeoutDescription(operation string) string {
 	return fmt.Sprintf("How long %s waits for Kosli to validate the published version, as a duration such as `30s` or `10m`. Defaults to `%s`. "+
-		"A version still pending when the time is up fails the apply; applying again keeps waiting for the same version.",
+		"A version still pending when the time is up fails the apply; applying again keeps waiting for the same version. "+
+		"This bounds the wait only: each request to Kosli, the publish included, is bounded by the provider's `timeout`.",
 		operation, formatTimeout(regoPolicyPollTimeout))
 }
 

@@ -223,6 +223,73 @@ func TestRegoPolicyResource_Update_OnlyTimeoutsChangedCallsNoAPI(t *testing.T) {
 	}
 }
 
+// The timeouts block changing together with something Kosli stores is an
+// ordinary update: it publishes, and the plan cannot promise the version.
+func TestRegoPolicyResource_Update_TimeoutsAndNameChangedPublishes(t *testing.T) {
+	api := &fakeRegoAPI{}
+	r := newRegoPolicyTestResource(t, api)
+	model := regoPolicyModel(t, regoValidFiles)
+	model.Timeouts = regoNoTimeouts()
+	created := regoCreate(t, r, model)
+	if created.Diagnostics.HasError() {
+		t.Fatalf("create failed: %v", created.Diagnostics.Errors())
+	}
+	publishes := len(api.publishBodies)
+
+	planned := regoStateModel(t, created.State)
+	planned.Name = types.StringValue("Renamed policy")
+	planned.Timeouts = regoTimeouts("10m", "15m")
+	planned.Version = types.Int64Unknown()
+	resp := regoUpdate(t, r, created.State, planned)
+
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("update failed: %v", resp.Diagnostics.Errors())
+	}
+	if got := len(api.publishBodies) - publishes; got != 1 {
+		t.Errorf("expected one publish, got %d", got)
+	}
+	after := regoStateModel(t, resp.State)
+	if got := after.Name.ValueString(); got != "Renamed policy" {
+		t.Errorf("expected the new name in state, got %q", got)
+	}
+	if !after.Timeouts.Equal(planned.Timeouts) {
+		t.Errorf("expected the new timeouts in state, got %s", after.Timeouts)
+	}
+}
+
+func TestRegoPolicyResource_ModifyPlan_TimeoutsAndNameChangedLeavesVersionUnknown(t *testing.T) {
+	r := newRegoPolicyTestResource(t, &fakeRegoAPI{})
+	model := regoPolicyModel(t, regoValidFiles)
+	model.Timeouts = regoNoTimeouts()
+	created := regoCreate(t, r, model)
+	if created.Diagnostics.HasError() {
+		t.Fatalf("create failed: %v", created.Diagnostics.Errors())
+	}
+
+	planned := regoStateModel(t, created.State)
+	planned.Name = types.StringValue("Renamed policy")
+	planned.Version = types.Int64Unknown()
+	planned.Timeouts = regoTimeouts("10m", "")
+	plan := tfsdk.Plan{Schema: regoPolicySchema(t)}
+	if diags := plan.Set(context.Background(), &planned); diags.HasError() {
+		t.Fatalf("failed to build the plan: %v", diags)
+	}
+	resp := &resource.ModifyPlanResponse{Plan: plan}
+
+	r.ModifyPlan(context.Background(), resource.ModifyPlanRequest{Plan: plan, State: created.State}, resp)
+
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("ModifyPlan failed: %v", resp.Diagnostics.Errors())
+	}
+	var got regoPolicyResourceModel
+	if diags := resp.Plan.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read the plan: %v", diags)
+	}
+	if !got.Version.IsUnknown() {
+		t.Errorf("expected version to stay unknown, got %s", got.Version)
+	}
+}
+
 func TestRegoPolicyResource_ModifyPlan_OnlyTimeoutsChangedKeepsVersion(t *testing.T) {
 	r := newRegoPolicyTestResource(t, &fakeRegoAPI{})
 	model := regoPolicyModel(t, regoValidFiles)
@@ -269,6 +336,10 @@ func TestRegoPolicyPublishesNothing(t *testing.T) {
 	}{
 		{"identical", func(_, _ *regoPolicyResourceModel) {}, true},
 		{"timeouts differ", func(p, _ *regoPolicyResourceModel) { p.Timeouts = regoTimeouts("10m", "") }, true},
+		{"timeouts and name differ", func(p, _ *regoPolicyResourceModel) {
+			p.Timeouts = regoTimeouts("10m", "")
+			p.Name = types.StringValue("Other")
+		}, false},
 		{"files differ", func(p, _ *regoPolicyResourceModel) {
 			p.Files = regoFilesMap(t, map[string]string{"policy.rego": "package policy\n"})
 		}, false},
@@ -301,8 +372,10 @@ func TestRegoPolicyResource_Schema_TimeoutsBlock(t *testing.T) {
 			t.Errorf("expected timeouts.%s to be an optional attribute", name)
 			continue
 		}
-		if !strings.Contains(a.GetDescription(), "Defaults to `5m`") {
-			t.Errorf("expected timeouts.%s to document the 5m default, got: %s", name, a.GetDescription())
+		for _, want := range []string{"Defaults to `5m`", "bounded by the provider's `timeout`"} {
+			if !strings.Contains(a.GetDescription(), want) {
+				t.Errorf("expected timeouts.%s to say %q, got: %s", name, want, a.GetDescription())
+			}
 		}
 	}
 	for _, name := range []string{"read", "delete"} {
