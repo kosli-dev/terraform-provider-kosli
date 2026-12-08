@@ -27,7 +27,7 @@ func TestAccActionResource_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "triggers.0", "ON_NON_COMPLIANT_ENV"),
 					resource.TestCheckResourceAttrSet(resourceName, "number"),
 					resource.TestCheckResourceAttrSet(resourceName, "created_by"),
-					resource.TestCheckResourceAttrSet(resourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(resourceName, "last_modified_at", testAccRFC3339UTC),
 				),
 			},
 		},

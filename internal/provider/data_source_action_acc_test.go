@@ -28,7 +28,7 @@ func TestAccActionDataSource_basic(t *testing.T) {
 					resource.TestCheckResourceAttrPair(dataSourceName, "triggers.0", resourceName, "triggers.0"),
 					resource.TestCheckResourceAttrPair(dataSourceName, "number", resourceName, "number"),
 					resource.TestCheckResourceAttrPair(dataSourceName, "created_by", resourceName, "created_by"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "last_modified_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "last_modified_at", testAccRFC3339UTC),
 				),
 			},
 		},

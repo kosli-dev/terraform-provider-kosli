@@ -114,7 +114,7 @@ Webhook URLs must use HTTPS and resolve to a public address. Kosli rejects a URL
 ### Read-Only
 
 - `created_by` (String) User who created the action.
-- `last_modified_at` (Number) Unix timestamp of when the action was last modified.
+- `last_modified_at` (String) RFC3339 UTC timestamp of when the action was last modified.
 - `number` (Number) Server-assigned numeric identifier for the action.
 
 ## Import

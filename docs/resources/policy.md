@@ -72,7 +72,7 @@ resource "kosli_policy" "production" {
 
 ### Read-Only
 
-- `created_at` (Number) Unix timestamp of when the policy was first created.
+- `created_at` (String) RFC3339 UTC timestamp of when the policy was first created.
 - `latest_version` (Number) The version number of the latest policy version. Null if the policy has no versions.
 
 ## Import

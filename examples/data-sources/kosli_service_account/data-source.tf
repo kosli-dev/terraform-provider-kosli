@@ -25,6 +25,6 @@ output "ci_privilege" {
 }
 
 output "ci_created_at" {
-  description = "Unix timestamp of when the service account was created"
+  description = "RFC3339 UTC timestamp of when the service account was created"
   value       = data.kosli_service_account.ci.created_at
 }

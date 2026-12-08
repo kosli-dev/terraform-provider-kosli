@@ -7,7 +7,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/float64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -17,6 +16,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &policyResource{}
 var _ resource.ResourceWithImportState = &policyResource{}
+var _ resource.ResourceWithUpgradeState = &policyResource{}
 var _ resource.ResourceWithModifyPlan = &policyResource{}
 
 // NewPolicyResource creates a new policy resource.
@@ -31,11 +31,11 @@ type policyResource struct {
 
 // policyResourceModel describes the resource data model.
 type policyResourceModel struct {
-	Name          types.String  `tfsdk:"name"`
-	Description   types.String  `tfsdk:"description"`
-	Content       types.String  `tfsdk:"content"`
-	LatestVersion types.Int64   `tfsdk:"latest_version"`
-	CreatedAt     types.Float64 `tfsdk:"created_at"`
+	Name          types.String `tfsdk:"name"`
+	Description   types.String `tfsdk:"description"`
+	Content       types.String `tfsdk:"content"`
+	LatestVersion types.Int64  `tfsdk:"latest_version"`
+	CreatedAt     types.String `tfsdk:"created_at"`
 }
 
 // Metadata returns the resource type name.
@@ -46,6 +46,8 @@ func (r *policyResource) Metadata(ctx context.Context, req resource.MetadataRequ
 // Schema defines the schema for the resource.
 func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		// Version 1 stores created_at as an RFC3339 string, not a number.
+		Version: 1,
 		MarkdownDescription: "Manages a Kosli policy. Policies define artifact compliance requirements " +
 			"(provenance, trail-compliance, attestations) that can be attached to environments.\n\n" +
 			"Policies are versioned and immutable: updating `content` or `description` creates a new " +
@@ -76,14 +78,22 @@ func (r *policyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				MarkdownDescription: "The version number of the latest policy version. Null if the policy has no versions.",
 				Computed:            true,
 			},
-			"created_at": schema.Float64Attribute{
-				MarkdownDescription: "Unix timestamp of when the policy was first created.",
+			"created_at": schema.StringAttribute{
+				MarkdownDescription: "RFC3339 UTC timestamp of when the policy was first created.",
 				Computed:            true,
-				PlanModifiers: []planmodifier.Float64{
-					float64planmodifier.UseStateForUnknown(),
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 		},
+	}
+}
+
+// UpgradeState converts created_at in a version 0 state from a unix
+// timestamp to RFC3339.
+func (r *policyResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: unixTimestampStateUpgrader("created_at"),
 	}
 }
 
@@ -265,7 +275,7 @@ func mapPolicyToModel(policy *client.Policy, data *policyResourceModel) {
 		data.Description = types.StringValue(policy.Description)
 	}
 
-	data.CreatedAt = types.Float64Value(policy.CreatedAt)
+	data.CreatedAt = timestampToState(policy.CreatedAt)
 
 	if latest, ok := latestPolicyVersion(policy.Versions); ok {
 		data.LatestVersion = types.Int64Value(int64(latest.Version))

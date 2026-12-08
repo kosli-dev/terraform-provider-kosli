@@ -25,12 +25,12 @@ type logicalEnvironmentDataSource struct {
 
 // logicalEnvironmentDataSourceModel describes the data source data model.
 type logicalEnvironmentDataSourceModel struct {
-	Name                 types.String  `tfsdk:"name"`
-	Type                 types.String  `tfsdk:"type"`
-	Description          types.String  `tfsdk:"description"`
-	IncludedEnvironments types.List    `tfsdk:"included_environments"`
-	LastModifiedAt       types.Float64 `tfsdk:"last_modified_at"`
-	Tags                 types.Map     `tfsdk:"tags"`
+	Name                 types.String `tfsdk:"name"`
+	Type                 types.String `tfsdk:"type"`
+	Description          types.String `tfsdk:"description"`
+	IncludedEnvironments types.List   `tfsdk:"included_environments"`
+	LastModifiedAt       types.String `tfsdk:"last_modified_at"`
+	Tags                 types.Map    `tfsdk:"tags"`
 }
 
 // Metadata returns the data source type name.
@@ -61,9 +61,9 @@ func (d *logicalEnvironmentDataSource) Schema(ctx context.Context, req datasourc
 				Computed:            true,
 				MarkdownDescription: "List of physical environment names aggregated by this logical environment.",
 			},
-			"last_modified_at": schema.Float64Attribute{
+			"last_modified_at": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Unix timestamp (with fractional seconds) of when the logical environment was last modified.",
+				MarkdownDescription: "RFC3339 UTC timestamp of when the logical environment was last modified.",
 			},
 			"tags": schema.MapAttribute{
 				Computed:            true,
@@ -136,7 +136,7 @@ func (d *logicalEnvironmentDataSource) Read(ctx context.Context, req datasource.
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	data.LastModifiedAt = types.Float64Value(env.LastModifiedAt)
+	data.LastModifiedAt = timestampToState(env.LastModifiedAt)
 	data.Tags = logicalEnvTags(ctx, env.Tags, &resp.Diagnostics)
 
 	// Save data into Terraform state

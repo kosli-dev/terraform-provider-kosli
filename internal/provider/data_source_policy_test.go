@@ -96,7 +96,7 @@ func TestPolicyDataSourceModel_Structure(t *testing.T) {
 		Description:   types.StringValue("Production policy"),
 		Content:       types.StringValue("_schema: https://docs.kosli.com/schemas/policy/v1\n"),
 		LatestVersion: types.Int64Value(3),
-		CreatedAt:     types.Float64Value(1633123457.123),
+		CreatedAt:     types.StringValue("2021-10-01T21:24:17Z"),
 	}
 
 	if model.Name.ValueString() != "prod-requirements" {
@@ -108,8 +108,8 @@ func TestPolicyDataSourceModel_Structure(t *testing.T) {
 	if model.LatestVersion.ValueInt64() != 3 {
 		t.Error("Expected LatestVersion to be 3")
 	}
-	if model.CreatedAt.ValueFloat64() != 1633123457.123 {
-		t.Errorf("Expected CreatedAt 1633123457.123, got %f", model.CreatedAt.ValueFloat64())
+	if model.CreatedAt.ValueString() != "2021-10-01T21:24:17Z" {
+		t.Errorf("Expected CreatedAt 2021-10-01T21:24:17Z, got %s", model.CreatedAt.ValueString())
 	}
 }
 

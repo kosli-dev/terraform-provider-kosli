@@ -135,8 +135,8 @@ func TestEnvironmentDataSourceModel_Structure(t *testing.T) {
 		Name:           types.StringValue("production-k8s"),
 		Type:           types.StringValue("K8S"),
 		Description:    types.StringValue("Production cluster"),
-		LastModifiedAt: types.Float64Value(1640000000.123456),
-		LastReportedAt: types.Float64Value(1640000100.654321),
+		LastModifiedAt: types.StringValue("2021-12-20T11:33:20Z"),
+		LastReportedAt: types.StringValue("2021-12-20T11:35:00Z"),
 		Tags:           types.MapNull(types.StringType),
 	}
 
@@ -152,12 +152,12 @@ func TestEnvironmentDataSourceModel_Structure(t *testing.T) {
 		t.Error("Expected Description to be set correctly")
 	}
 
-	if model.LastModifiedAt.ValueFloat64() != 1640000000.123456 {
-		t.Errorf("Expected LastModifiedAt to be 1640000000.123456, got %f", model.LastModifiedAt.ValueFloat64())
+	if model.LastModifiedAt.ValueString() != "2021-12-20T11:33:20Z" {
+		t.Errorf("Expected LastModifiedAt to be 2021-12-20T11:33:20Z, got %s", model.LastModifiedAt.ValueString())
 	}
 
-	if model.LastReportedAt.ValueFloat64() != 1640000100.654321 {
-		t.Errorf("Expected LastReportedAt to be 1640000100.654321, got %f", model.LastReportedAt.ValueFloat64())
+	if model.LastReportedAt.ValueString() != "2021-12-20T11:35:00Z" {
+		t.Errorf("Expected LastReportedAt to be 2021-12-20T11:35:00Z, got %s", model.LastReportedAt.ValueString())
 	}
 
 	if !model.Tags.IsNull() {
@@ -179,8 +179,8 @@ func TestEnvironmentDataSourceModel_WithTags(t *testing.T) {
 		Name:           types.StringValue("production-k8s"),
 		Type:           types.StringValue("K8S"),
 		Description:    types.StringNull(),
-		LastModifiedAt: types.Float64Value(1640000000.0),
-		LastReportedAt: types.Float64Null(),
+		LastModifiedAt: types.StringValue("2021-12-20T11:33:20Z"),
+		LastReportedAt: types.StringNull(),
 		Tags:           tagsMap,
 	}
 
@@ -208,8 +208,8 @@ func TestEnvironmentDataSourceModel_WithNullValues(t *testing.T) {
 		Name:           types.StringValue("test-env"),
 		Type:           types.StringValue("docker"),
 		Description:    types.StringNull(),
-		LastModifiedAt: types.Float64Value(1640000000.0),
-		LastReportedAt: types.Float64Null(),
+		LastModifiedAt: types.StringValue("2021-12-20T11:33:20Z"),
+		LastReportedAt: types.StringNull(),
 		Tags:           types.MapNull(types.StringType),
 	}
 

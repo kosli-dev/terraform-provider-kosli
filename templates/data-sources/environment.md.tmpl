@@ -24,8 +24,8 @@ Environments represent runtime locations where artifacts are deployed and tracke
 
 The data source exposes timestamp fields that are useful for monitoring:
 
-- `last_modified_at`: Unix timestamp of when the environment configuration was last changed
-- `last_reported_at`: Unix timestamp of when the environment last reported a snapshot (can be null if never reported)
+- `last_modified_at`: RFC3339 UTC timestamp of when the environment configuration was last changed
+- `last_reported_at`: RFC3339 UTC timestamp of when the environment last reported a snapshot (null if it has never reported)
 
 These timestamps enable you to:
 

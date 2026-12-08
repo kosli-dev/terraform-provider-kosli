@@ -49,7 +49,7 @@ func TestAccPolicyDataSource_withDescription(t *testing.T) {
 					resource.TestCheckResourceAttr(dataSourceName, "description", description),
 					resource.TestCheckResourceAttrSet(dataSourceName, "content"),
 					resource.TestCheckResourceAttrSet(dataSourceName, "latest_version"),
-					resource.TestCheckResourceAttrSet(dataSourceName, "created_at"),
+					resource.TestMatchResourceAttr(dataSourceName, "created_at", testAccRFC3339UTC),
 				),
 			},
 		},
