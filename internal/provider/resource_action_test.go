@@ -490,6 +490,13 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 			wantEmails:     []string{"a@example.com"},
 		},
 		{
+			name:           "import stores no webhook when the API withholds its URL",
+			prior:          actionResourceModel{},
+			targets:        []client.ActionTarget{{Type: "WEBHOOK", Webhook: ""}, {Type: "EMAIL", Emails: []string{"a@example.com"}}},
+			wantWebhookURL: types.StringNull(),
+			wantEmails:     []string{"a@example.com"},
+		},
+		{
 			name:           "import of several webhooks fills webhooks",
 			prior:          actionResourceModel{},
 			targets:        []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}, {Type: "WEBHOOK", Webhook: hookB}},

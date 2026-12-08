@@ -101,7 +101,7 @@ func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"webhook_url": schema.StringAttribute{
 				MarkdownDescription: "A single generic webhook URL to send notifications to. " +
-					"Deprecated: use `webhooks`, which takes one or more URLs; the two cannot be set together.",
+					"Use `webhooks` instead, which takes one or more URLs; the two cannot be set together.",
 				DeprecationMessage: actionWebhookURLDeprecation,
 				Optional:           true,
 				Sensitive:          true,

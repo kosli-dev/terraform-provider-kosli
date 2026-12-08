@@ -102,7 +102,7 @@ The next apply updates the action in place. `webhook_url` and `webhooks` cannot 
 
 Webhook URLs must use HTTPS and resolve to a public address. Kosli rejects a URL that points at an internal address.
 
--> **Note:** Importing an action stores its generic webhooks in `webhooks`, never in `webhook_url`. A configuration that still declares the URL in `webhook_url` shows a one-time in-place update on the next plan.
+-> **Note:** Importing an action stores the generic webhook URLs Kosli returns in `webhooks`, never in `webhook_url`. A configuration that still declares the URL in `webhook_url` shows a one-time in-place update on the next plan. So does any configuration when Kosli withholds the URLs, since the import then has none to store.
 
 ~> **Note:** An action created from the Kosli Slack app is tied to a Slack channel subscription and cannot be imported. Manage it from Slack, or create a separate action with `slack_webhooks`.
 
@@ -119,7 +119,7 @@ Webhook URLs must use HTTPS and resolve to a public address. Kosli rejects a URL
 
 - `emails` (Set of String) Email addresses the notifications are sent to.
 - `slack_webhooks` (Set of String, Sensitive) Slack incoming webhook URLs the notifications are posted to. Must use HTTPS.
-- `webhook_url` (String, Sensitive, Deprecated) A single generic webhook URL to send notifications to. Deprecated: use `webhooks`, which takes one or more URLs; the two cannot be set together.
+- `webhook_url` (String, Sensitive, Deprecated) A single generic webhook URL to send notifications to. Use `webhooks` instead, which takes one or more URLs; the two cannot be set together.
 - `webhooks` (Set of String, Sensitive) Generic webhook URLs the notifications are POSTed to as JSON (payload version `1.0`). Must use HTTPS.
 
 ### Read-Only

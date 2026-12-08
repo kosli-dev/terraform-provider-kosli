@@ -58,7 +58,7 @@ The next apply updates the action in place. `webhook_url` and `webhooks` cannot 
 
 Webhook URLs must use HTTPS and resolve to a public address. Kosli rejects a URL that points at an internal address.
 
--> **Note:** Importing an action stores its generic webhooks in `webhooks`, never in `webhook_url`. A configuration that still declares the URL in `webhook_url` shows a one-time in-place update on the next plan.
+-> **Note:** Importing an action stores the generic webhook URLs Kosli returns in `webhooks`, never in `webhook_url`. A configuration that still declares the URL in `webhook_url` shows a one-time in-place update on the next plan. So does any configuration when Kosli withholds the URLs, since the import then has none to store.
 
 ~> **Note:** An action created from the Kosli Slack app is tied to a Slack channel subscription and cannot be imported. Manage it from Slack, or create a separate action with `slack_webhooks`.
 
