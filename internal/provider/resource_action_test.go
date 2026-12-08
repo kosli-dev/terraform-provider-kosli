@@ -4,6 +4,7 @@ import (
 	"context"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -281,8 +282,13 @@ func TestMapActionResponseToModel_MapsAllFields(t *testing.T) {
 	if data.LastModifiedAt.ValueString() != "2021-10-01T21:24:17Z" {
 		t.Errorf("expected LastModifiedAt 2021-10-01T21:24:17Z, got %s", data.LastModifiedAt.ValueString())
 	}
-	if data.WebhookURL.ValueString() != "https://hooks.example.com/kosli" {
-		t.Errorf("expected WebhookURL to be set, got %q", data.WebhookURL.ValueString())
+	if !data.WebhookURL.IsNull() {
+		t.Errorf("expected the deprecated webhook_url to stay null, got %q", data.WebhookURL.ValueString())
+	}
+	var webhooks []string
+	data.Webhooks.ElementsAs(ctx, &webhooks, false)
+	if len(webhooks) != 1 || webhooks[0] != "https://hooks.example.com/kosli" {
+		t.Errorf("expected webhooks [https://hooks.example.com/kosli], got %v", webhooks)
 	}
 
 	var envs []string
@@ -476,10 +482,11 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 			wantWebhookURL: types.StringValue("https://Hooks.Example.com/a/"),
 		},
 		{
-			name:           "import of a single webhook fills webhook_url",
+			name:           "import of a single webhook fills webhooks, not the deprecated webhook_url",
 			prior:          actionResourceModel{},
 			targets:        []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}, {Type: "EMAIL", Emails: []string{"a@example.com"}}},
-			wantWebhookURL: types.StringValue(hookA),
+			wantWebhookURL: types.StringNull(),
+			wantWebhooks:   []string{hookA},
 			wantEmails:     []string{"a@example.com"},
 		},
 		{
@@ -581,5 +588,24 @@ func TestGroupActionTargets(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// webhook_url is deprecated in favour of webhooks; the message has to tell a
+// user what to write instead.
+func TestActionResource_Schema_WebhookURLDeprecated(t *testing.T) {
+	resp := &resource.SchemaResponse{}
+	(&actionResource{}).Schema(context.Background(), resource.SchemaRequest{}, resp)
+
+	message := resp.Schema.Attributes["webhook_url"].GetDeprecationMessage()
+	for _, want := range []string{"`webhooks`", "updated in place", "removed in v1.0.0"} {
+		if !strings.Contains(message, want) {
+			t.Errorf("expected the deprecation message to mention %q, got: %q", want, message)
+		}
+	}
+	for _, name := range []string{"webhooks", "slack_webhooks", "emails"} {
+		if got := resp.Schema.Attributes[name].GetDeprecationMessage(); got != "" {
+			t.Errorf("%s must not be deprecated, got: %q", name, got)
+		}
 	}
 }

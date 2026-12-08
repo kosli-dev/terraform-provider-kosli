@@ -11,7 +11,7 @@ resource "kosli_action" "compliance_alerts" {
   name         = "compliance-alerts"
   environments = ["production-k8s"]
   triggers     = ["ON_NON_COMPLIANT_ENV", "ON_COMPLIANT_ENV"]
-  webhook_url  = "https://alerts.example.com/kosli"
+  webhooks     = ["https://alerts.example.com/kosli"]
 }
 
 # Action that notifies Slack, email and a generic webhook at once
@@ -31,7 +31,7 @@ resource "kosli_action" "artifact_changed_alerts" {
   name         = "artifact-changed-alerts"
   environments = ["staging-ecs"]
   triggers     = ["ON_SCALED_ARTIFACT"]
-  webhook_url  = "https://outlook.office.com/webhook/XXXX"
+  webhooks     = ["https://outlook.office.com/webhook/XXXX"]
 }
 
 # Action that fires on artifact lifecycle events in the environment
@@ -39,5 +39,5 @@ resource "kosli_action" "artifact_lifecycle_alerts" {
   name         = "artifact-lifecycle-alerts"
   environments = ["staging-ecs"]
   triggers     = ["ON_STARTED_ARTIFACT", "ON_EXITED_ARTIFACT", "ON_ALLOWED_ARTIFACT"]
-  webhook_url  = "https://outlook.office.com/webhook/XXXX"
+  webhooks     = ["https://outlook.office.com/webhook/XXXX"]
 }

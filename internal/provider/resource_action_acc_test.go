@@ -34,10 +34,10 @@ func TestAccActionResource_basic(t *testing.T) {
 	})
 }
 
-// TestAccActionResource_update tests updating mutable fields (triggers, webhook_url).
+// TestAccActionResource_update tests updating mutable fields (triggers, webhooks).
 // Note: changing the sole environment of an action would archive that environment and
 // trigger a server-side cascade delete of the action. This test therefore keeps the
-// same environment across both steps and only mutates triggers and webhook_url.
+// same environment across both steps and only mutates triggers and webhooks.
 func TestAccActionResource_update(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test")
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
@@ -89,7 +89,8 @@ func TestAccActionResource_import(t *testing.T) {
 				ImportStateVerify:                    true,
 				ImportStateId:                        rName,
 				ImportStateVerifyIdentifierAttribute: "name",
-				ImportStateVerifyIgnore:              []string{"webhook_url"},
+				// Kosli does not hand webhook URLs back in full.
+				ImportStateVerifyIgnore: []string{"webhooks"},
 			},
 		},
 	})
@@ -145,8 +146,9 @@ func TestAccActionResource_targets(t *testing.T) {
 	})
 }
 
-// TestAccActionResource_webhookURLToWebhooks tests moving a config from
-// webhook_url to webhooks without replacing the action.
+// TestAccActionResource_webhookURLToWebhooks tests moving a config from the
+// deprecated webhook_url to webhooks without replacing the action. It is the
+// one acceptance test that still sets webhook_url.
 func TestAccActionResource_webhookURLToWebhooks(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test")
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
@@ -243,7 +245,7 @@ resource "kosli_action" "test" {
   name         = %[1]q
   environments = [kosli_environment.test.name]
   triggers     = ["ON_NON_COMPLIANT_ENV"]
-  webhook_url  = "https://hooks.example.com/kosli-test"
+  webhooks     = ["https://hooks.example.com/kosli-test"]
 }
 `, name, envName)
 }
@@ -278,7 +280,7 @@ resource "kosli_action" "test" {
   name         = %[1]q
   environments = [kosli_environment.test.name]
   triggers     = ["ON_COMPLIANT_ENV"]
-  webhook_url  = "https://hooks.example.com/kosli-test-updated"
+  webhooks     = ["https://hooks.example.com/kosli-test-updated"]
 }
 `, name, envName)
 }

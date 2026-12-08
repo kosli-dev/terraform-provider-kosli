@@ -72,7 +72,7 @@ func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest,
 		// Version 1 stores last_modified_at as an RFC3339 string, not a number.
 		Version: 1,
 		MarkdownDescription: "Manages a Kosli action. Actions send notifications to webhooks, Slack and email when artifact or environment events occur in the monitored environments. " +
-			"At least one of `webhook_url`, `webhooks`, `slack_webhooks` or `emails` is required.\n\n" +
+			"At least one of `webhooks`, `slack_webhooks` or `emails` is required.\n\n" +
 			"~> **Note:** Actions are identified internally by a server-assigned `number`. The `name` is used during import to look up the number.",
 
 		Attributes: map[string]schema.Attribute{
@@ -101,9 +101,10 @@ func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest,
 			},
 			"webhook_url": schema.StringAttribute{
 				MarkdownDescription: "A single generic webhook URL to send notifications to. " +
-					"Use `webhooks` for more than one; the two cannot be set together.",
-				Optional:  true,
-				Sensitive: true,
+					"Deprecated: use `webhooks`, which takes one or more URLs; the two cannot be set together.",
+				DeprecationMessage: actionWebhookURLDeprecation,
+				Optional:           true,
+				Sensitive:          true,
 			},
 			"emails": schema.SetAttribute{
 				ElementType:         types.StringType,
@@ -162,6 +163,11 @@ func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest,
 		},
 	}
 }
+
+// actionWebhookURLDeprecation is the warning Terraform shows for a
+// configuration that sets webhook_url.
+const actionWebhookURLDeprecation = "Use `webhooks`, which takes one or more URLs: replace `webhook_url = \"https://...\"` " +
+	"with `webhooks = [\"https://...\"]`. The action is updated in place. `webhook_url` will be removed in v1.0.0."
 
 // ConfigValidators requires at least one target, since the API rejects an
 // action without one, and keeps webhook_url and webhooks apart so each webhook
@@ -552,10 +558,10 @@ func groupActionTargets(targets []client.ActionTarget) actionTargetValues {
 // model's spelling is kept, because the API normalizes the URLs and addresses
 // it stores.
 //
-// A WEBHOOK target goes to webhook_url when the model already uses that
-// attribute, or when the model has no targets yet (an import) and the action
-// has exactly one webhook. Every other webhook goes to webhooks, so a target
-// added outside Terraform shows up as a diff.
+// A WEBHOOK target goes to the deprecated webhook_url only when the model
+// already uses that attribute. Every other webhook goes to webhooks, an
+// imported action's included, so a target added outside Terraform shows up as
+// a diff.
 //
 // When the API withholds a URL, the attributes for that target type keep the
 // model's values: the returned list cannot be told apart from a changed one,
@@ -575,7 +581,6 @@ func mapActionTargetsToModel(ctx context.Context, targets []client.ActionTarget,
 	webhooks := values.Webhooks
 
 	usesWebhookURL := !data.WebhookURL.IsNull() && !data.WebhookURL.IsUnknown()
-	hasNoTargets := !usesWebhookURL && data.Emails.IsNull() && data.SlackWebhooks.IsNull() && data.Webhooks.IsNull()
 
 	switch {
 	case values.WebhooksWithheld:
@@ -593,9 +598,6 @@ func mapActionTargetsToModel(ctx context.Context, targets []client.ActionTarget,
 			data.WebhookURL = types.StringValue(webhooks[index])
 		}
 		webhooks = append(webhooks[:index:index], webhooks[index+1:]...)
-	case hasNoTargets && len(webhooks) == 1:
-		data.WebhookURL = types.StringValue(webhooks[0])
-		webhooks = nil
 	}
 
 	var d diag.Diagnostics
