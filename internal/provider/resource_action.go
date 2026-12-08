@@ -21,6 +21,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &actionResource{}
+var _ resource.ResourceWithIdentity = &actionResource{}
 var _ resource.ResourceWithImportState = &actionResource{}
 var _ resource.ResourceWithUpgradeState = &actionResource{}
 var _ resource.ResourceWithConfigValidators = &actionResource{}
@@ -52,6 +53,14 @@ type actionResourceModel struct {
 // Metadata returns the resource type name.
 func (r *actionResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_action"
+}
+
+// IdentitySchema defines the resource identity: `name`, the same
+// values the resource is imported by.
+func (r *actionResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "name", Description: "Name of the action, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -198,6 +207,7 @@ func (r *actionResource) Configure(ctx context.Context, req resource.ConfigureRe
 // Create creates the resource and sets the initial Terraform state.
 func (r *actionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data actionResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -241,6 +251,7 @@ func (r *actionResource) Create(ctx context.Context, req resource.CreateRequest,
 // Read refreshes the Terraform state with the latest data.
 func (r *actionResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data actionResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -274,6 +285,7 @@ func (r *actionResource) Read(ctx context.Context, req resource.ReadRequest, res
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *actionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data actionResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -347,11 +359,18 @@ func (r *actionResource) Delete(ctx context.Context, req resource.DeleteRequest,
 // GetActionByName (the API has no direct GET-by-name endpoint) to resolve the number.
 func (r *actionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	ctx = resourceOperation(ctx, r, opImport)
-	action, err := r.client.GetActionByName(ctx, req.ID)
+	imported, ok := importStateFromIDOrIdentity(ctx, req.ID, req.Identity, &resp.Diagnostics,
+		func(id string) (map[string]string, bool) { return map[string]string{"name": id}, true }, "name")
+	if !ok {
+		return
+	}
+	name := imported["name"]
+
+	action, err := r.client.GetActionByName(ctx, name)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error Importing Action",
-			fmt.Sprintf("Could not find action named %q: %s", req.ID, err.Error()),
+			fmt.Sprintf("Could not find action named %q: %s", name, err.Error()),
 		)
 		return
 	}

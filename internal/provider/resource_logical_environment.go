@@ -17,6 +17,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &logicalEnvironmentResource{}
+var _ resource.ResourceWithIdentity = &logicalEnvironmentResource{}
 var _ resource.ResourceWithImportState = &logicalEnvironmentResource{}
 
 // NewLogicalEnvironmentResource creates a new logical environment resource.
@@ -41,6 +42,16 @@ type logicalEnvironmentResourceModel struct {
 // Metadata returns the resource type name.
 func (r *logicalEnvironmentResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_logical_environment"
+	// A rename happens in place, so the name the identity holds can change.
+	resp.ResourceBehavior.MutableIdentity = true
+}
+
+// IdentitySchema defines the resource identity: `name`, the same
+// values the resource is imported by.
+func (r *logicalEnvironmentResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "name", Description: "Name of the logical environment, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -108,6 +119,7 @@ func (r *logicalEnvironmentResource) Configure(ctx context.Context, req resource
 // Create creates the resource and sets the initial Terraform state.
 func (r *logicalEnvironmentResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data logicalEnvironmentResourceModel
 
 	// Read Terraform plan data into the model
@@ -192,6 +204,7 @@ func (r *logicalEnvironmentResource) Create(ctx context.Context, req resource.Cr
 // Read refreshes the Terraform state with the latest data.
 func (r *logicalEnvironmentResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data logicalEnvironmentResourceModel
 
 	// Read Terraform prior state data into the model
@@ -232,6 +245,7 @@ func (r *logicalEnvironmentResource) Read(ctx context.Context, req resource.Read
 // can be cleared by sending empty values (see issue #122).
 func (r *logicalEnvironmentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data logicalEnvironmentResourceModel
 	var oldData logicalEnvironmentResourceModel
 
@@ -345,8 +359,7 @@ func (r *logicalEnvironmentResource) Delete(ctx context.Context, req resource.De
 
 // ImportState imports an existing resource into Terraform state.
 func (r *logicalEnvironmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	// Import by name
-	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("name"), path.Root("name"), req, resp)
 }
 
 // mapLogicalEnvToState maps an API Environment response to the logical environment resource model.

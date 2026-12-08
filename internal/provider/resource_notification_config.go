@@ -24,6 +24,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &notificationConfigResource{}
+var _ resource.ResourceWithIdentity = &notificationConfigResource{}
 var _ resource.ResourceWithImportState = &notificationConfigResource{}
 var _ resource.ResourceWithConfigValidators = &notificationConfigResource{}
 
@@ -55,6 +56,14 @@ type notificationConfigResourceModel struct {
 // Metadata returns the resource type name.
 func (r *notificationConfigResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_notification_config"
+}
+
+// IdentitySchema defines the resource identity: `notification_type`, the same
+// values the resource is imported by.
+func (r *notificationConfigResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "notification_type", Description: "Notification type the configuration is for, e.g. `api_key_expiry`."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -151,6 +160,7 @@ func (r *notificationConfigResource) Configure(ctx context.Context, req resource
 // Create creates the resource and sets the initial Terraform state.
 func (r *notificationConfigResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "notification_type") }()
 	var data notificationConfigResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -189,6 +199,7 @@ func (r *notificationConfigResource) Create(ctx context.Context, req resource.Cr
 // Read refreshes the Terraform state with the latest data.
 func (r *notificationConfigResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "notification_type") }()
 	var data notificationConfigResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -227,6 +238,7 @@ func (r *notificationConfigResource) Read(ctx context.Context, req resource.Read
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *notificationConfigResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "notification_type") }()
 	var data notificationConfigResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -273,7 +285,7 @@ func (r *notificationConfigResource) Delete(ctx context.Context, req resource.De
 // Read removes the resource when the type has no targets configured, so importing
 // an unconfigured type fails as a non-existent object.
 func (r *notificationConfigResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("notification_type"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("notification_type"), path.Root("notification_type"), req, resp)
 }
 
 // set PUTs the model's targets and returns the stored config.
