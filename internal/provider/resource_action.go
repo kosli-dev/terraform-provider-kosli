@@ -53,6 +53,9 @@ type actionResourceModel struct {
 // Metadata returns the resource type name.
 func (r *actionResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_action"
+	// Read takes the identifying value from Kosli's answer, so the identity can
+	// change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
 }
 
 // IdentitySchema defines the resource identity: `name`, the same
@@ -360,7 +363,9 @@ func (r *actionResource) Delete(ctx context.Context, req resource.DeleteRequest,
 func (r *actionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	ctx = resourceOperation(ctx, r, opImport)
 	imported, ok := importStateFromIDOrIdentity(ctx, req.ID, req.Identity, &resp.Diagnostics,
-		func(id string) (map[string]string, bool) { return map[string]string{"name": id}, true }, "name")
+		func(id string, _ *diag.Diagnostics) (map[string]string, bool) {
+			return map[string]string{"name": id}, true
+		}, "name")
 	if !ok {
 		return
 	}

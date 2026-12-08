@@ -50,6 +50,9 @@ type serviceAccountResourceModel struct {
 // Metadata returns the resource type name.
 func (r *serviceAccountResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_service_account"
+	// Read takes the identifying value from Kosli's answer, so the identity can
+	// change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
 }
 
 // IdentitySchema defines the resource identity: `name`, the same

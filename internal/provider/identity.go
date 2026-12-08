@@ -49,6 +49,8 @@ func syncIdentityFromState(ctx context.Context, state tfsdk.State, identity *tfs
 			diags.Append(d...)
 			return
 		}
+		// Deliberate: a state without the value, such as a partial one a
+		// failed create leaves, has no identity to give yet.
 		if value.IsNull() || value.IsUnknown() {
 			return
 		}
@@ -62,11 +64,12 @@ func syncIdentityFromState(ctx context.Context, state tfsdk.State, identity *tfs
 
 // importStateFromIDOrIdentity resolves the string attributes a resource is
 // imported by. An import ID (`terraform import`, or an import block with `id`)
-// goes through parseID; otherwise the values come from the import block's
-// `identity`. ok is false when an error diagnostic was added.
-func importStateFromIDOrIdentity(ctx context.Context, id string, identity *tfsdk.ResourceIdentity, diags *diag.Diagnostics, parseID func(id string) (map[string]string, bool), attributes ...string) (map[string]string, bool) {
+// goes through parseID, which reports a malformed ID on diags; otherwise the
+// values come from the import block's `identity`. ok is false when an error
+// diagnostic was added.
+func importStateFromIDOrIdentity(ctx context.Context, id string, identity *tfsdk.ResourceIdentity, diags *diag.Diagnostics, parseID func(id string, diags *diag.Diagnostics) (map[string]string, bool), attributes ...string) (map[string]string, bool) {
 	if id != "" {
-		return parseID(id)
+		return parseID(id, diags)
 	}
 
 	if identity == nil {

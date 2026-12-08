@@ -9,6 +9,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -25,19 +26,19 @@ var wantResourceIdentities = map[string]struct {
 	attributes []string
 	mutable    bool
 }{
-	"kosli_action":                  {[]string{"name"}, false},
+	"kosli_action":                  {[]string{"name"}, true},
 	"kosli_control":                 {[]string{"identifier"}, false},
 	"kosli_custom_attestation_type": {[]string{"name"}, false},
 	"kosli_environment":             {[]string{"name"}, true},
 	"kosli_flow":                    {[]string{"name"}, true},
 	"kosli_logical_environment":     {[]string{"name"}, true},
-	"kosli_notification_config":     {[]string{"notification_type"}, false},
-	"kosli_policy":                  {[]string{"name"}, false},
+	"kosli_notification_config":     {[]string{"notification_type"}, true},
+	"kosli_policy":                  {[]string{"name"}, true},
 	"kosli_policy_attachment":       {[]string{"environment_name", "policy_name"}, false},
 	"kosli_rego_policy":             {[]string{"identifier"}, true},
 	"kosli_repo_tags":               {[]string{"repo_id"}, false},
-	"kosli_service_account":         {[]string{"name"}, false},
-	"kosli_service_account_api_key": {[]string{"id", "service_account_name"}, false},
+	"kosli_service_account":         {[]string{"name"}, true},
+	"kosli_service_account_api_key": {[]string{"id", "service_account_name"}, true},
 }
 
 // Every managed resource has an identity, made of string attributes that
@@ -205,7 +206,9 @@ func TestSyncIdentityFromState(t *testing.T) {
 func TestImportStateFromIDOrIdentity(t *testing.T) {
 	ctx := context.Background()
 	_, identitySchema := policyAttachmentIdentityFixtures(t)
-	parse := func(id string) (map[string]string, bool) { return map[string]string{"parsed": id}, true }
+	parse := func(id string, _ *diag.Diagnostics) (map[string]string, bool) {
+		return map[string]string{"parsed": id}, true
+	}
 	identityOf := func(environment, policy tftypes.Value) *tfsdk.ResourceIdentity {
 		objectType := identitySchema.Type().TerraformType(ctx)
 		return &tfsdk.ResourceIdentity{Schema: identitySchema, Raw: tftypes.NewValue(objectType, map[string]tftypes.Value{
@@ -360,5 +363,132 @@ func TestActionResource_ImportState_ByIdentity(t *testing.T) {
 	}
 	if data.Name.ValueString() != "compliance-alerts" || data.Number.ValueInt64() != 7 {
 		t.Errorf("imported name %s number %s, want compliance-alerts and 7", data.Name, data.Number)
+	}
+}
+
+// configuredProviderServer starts a provider server whose API client talks to
+// apiURL, as Terraform does before it reads a resource.
+func configuredProviderServer(t *testing.T, apiURL string) (tfprotov6.ProviderServer, *tfprotov6.GetProviderSchemaResponse) {
+	t.Helper()
+	ctx := context.Background()
+	server, err := providerserver.NewProtocol6WithError(New("test")())()
+	if err != nil {
+		t.Fatalf("failed to start the provider server: %v", err)
+	}
+	schemas, err := server.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatalf("GetProviderSchema failed: %v", err)
+	}
+
+	configType := schemas.Provider.ValueType()
+	config, err := tfprotov6.NewDynamicValue(configType, tftypes.NewValue(configType, map[string]tftypes.Value{
+		"api_token": tftypes.NewValue(tftypes.String, "test-token"),
+		"org":       tftypes.NewValue(tftypes.String, "test-org"),
+		"api_url":   tftypes.NewValue(tftypes.String, apiURL),
+		"timeout":   tftypes.NewValue(tftypes.Number, nil),
+	}))
+	if err != nil {
+		t.Fatalf("failed to encode the provider configuration: %v", err)
+	}
+	resp, err := server.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{TerraformVersion: "1.14.0", Config: &config})
+	if err != nil {
+		t.Fatalf("ConfigureProvider failed: %v", err)
+	}
+	for _, d := range resp.Diagnostics {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
+			t.Fatalf("configuring the provider failed: %s: %s", d.Summary, d.Detail)
+		}
+	}
+	return server, schemas
+}
+
+// An action is read by its number and takes its name from Kosli, so a rename
+// made outside Terraform changes the identity on refresh. The read must
+// accept that and report the new name, which then plans as a replacement.
+func TestActionResource_Read_RenamedOutsideTerraform(t *testing.T) {
+	ctx := context.Background()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/api/v2/actions/test-org/7" {
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte(`{"message": "not found"}`))
+			return
+		}
+		w.Write([]byte(`{"name": "renamed-outside", "type": "env", "number": 7, "environments": ["prod"],
+			"triggers": ["ON_NON_COMPLIANT_ENV"], "targets": [{"type": "EMAIL", "emails": ["a@example.com"]}],
+			"created_by": "me", "is_created_from_slack_app": false, "last_modified_at": 1633123457.0}`))
+	}))
+	defer api.Close()
+
+	server, schemas := configuredProviderServer(t, api.URL)
+	identities, err := server.GetResourceIdentitySchemas(ctx, &tfprotov6.GetResourceIdentitySchemasRequest{})
+	if err != nil {
+		t.Fatalf("GetResourceIdentitySchemas failed: %v", err)
+	}
+
+	stringSet := tftypes.Set{ElementType: tftypes.String}
+	stringList := tftypes.List{ElementType: tftypes.String}
+	stateType := schemas.ResourceSchemas["kosli_action"].ValueType()
+	state, err := tfprotov6.NewDynamicValue(stateType, tftypes.NewValue(stateType, map[string]tftypes.Value{
+		"name":             tftypes.NewValue(tftypes.String, "original-name"),
+		"number":           tftypes.NewValue(tftypes.Number, 7),
+		"environments":     tftypes.NewValue(stringList, []tftypes.Value{tftypes.NewValue(tftypes.String, "prod")}),
+		"triggers":         tftypes.NewValue(stringList, []tftypes.Value{tftypes.NewValue(tftypes.String, "ON_NON_COMPLIANT_ENV")}),
+		"emails":           tftypes.NewValue(stringSet, []tftypes.Value{tftypes.NewValue(tftypes.String, "a@example.com")}),
+		"slack_webhooks":   tftypes.NewValue(stringSet, nil),
+		"webhooks":         tftypes.NewValue(stringSet, nil),
+		"webhook_url":      tftypes.NewValue(tftypes.String, nil),
+		"created_by":       tftypes.NewValue(tftypes.String, "me"),
+		"last_modified_at": tftypes.NewValue(tftypes.String, "2021-10-01T21:24:17Z"),
+	}))
+	if err != nil {
+		t.Fatalf("failed to encode the prior state: %v", err)
+	}
+	identityType := identities.IdentitySchemas["kosli_action"].ValueType()
+	identity, err := tfprotov6.NewDynamicValue(identityType, tftypes.NewValue(identityType, map[string]tftypes.Value{
+		"name": tftypes.NewValue(tftypes.String, "original-name"),
+	}))
+	if err != nil {
+		t.Fatalf("failed to encode the prior identity: %v", err)
+	}
+
+	resp, err := server.ReadResource(ctx, &tfprotov6.ReadResourceRequest{
+		TypeName:        "kosli_action",
+		CurrentState:    &state,
+		CurrentIdentity: &tfprotov6.ResourceIdentityData{IdentityData: &identity},
+	})
+	if err != nil {
+		t.Fatalf("ReadResource failed: %v", err)
+	}
+	for _, d := range resp.Diagnostics {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
+			t.Fatalf("the refresh failed: %s: %s", d.Summary, d.Detail)
+		}
+	}
+
+	newIdentity, err := resp.NewIdentity.IdentityData.Unmarshal(identityType)
+	if err != nil {
+		t.Fatalf("failed to decode the new identity: %v", err)
+	}
+	var identityAttrs map[string]tftypes.Value
+	if err := newIdentity.As(&identityAttrs); err != nil {
+		t.Fatalf("failed to read the new identity: %v", err)
+	}
+	var identityName string
+	if err := identityAttrs["name"].As(&identityName); err != nil || identityName != "renamed-outside" {
+		t.Errorf("identity name = %q (%v), want renamed-outside", identityName, err)
+	}
+
+	newState, err := resp.NewState.Unmarshal(stateType)
+	if err != nil {
+		t.Fatalf("failed to decode the new state: %v", err)
+	}
+	var stateAttrs map[string]tftypes.Value
+	if err := newState.As(&stateAttrs); err != nil {
+		t.Fatalf("failed to read the new state: %v", err)
+	}
+	var stateName string
+	if err := stateAttrs["name"].As(&stateName); err != nil || stateName != "renamed-outside" {
+		t.Errorf("state name = %q (%v), want renamed-outside", stateName, err)
 	}
 }

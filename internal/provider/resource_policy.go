@@ -42,6 +42,9 @@ type policyResourceModel struct {
 // Metadata returns the resource type name.
 func (r *policyResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_policy"
+	// Read takes the identifying value from Kosli's answer, so the identity can
+	// change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
 }
 
 // IdentitySchema defines the resource identity: `name`, the same

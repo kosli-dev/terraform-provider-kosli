@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -205,10 +206,10 @@ func (r *policyAttachmentResource) Delete(ctx context.Context, req resource.Dele
 // The expected import ID format is: {environment_name}/{policy_name}
 func (r *policyAttachmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	imported, ok := importStateFromIDOrIdentity(ctx, req.ID, req.Identity, &resp.Diagnostics,
-		func(id string) (map[string]string, bool) {
+		func(id string, diags *diag.Diagnostics) (map[string]string, bool) {
 			parts := strings.SplitN(id, "/", 2)
 			if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-				resp.Diagnostics.AddError(
+				diags.AddError(
 					"Invalid Import ID",
 					fmt.Sprintf("Expected import ID in format 'environment_name/policy_name', got: %q", id),
 				)

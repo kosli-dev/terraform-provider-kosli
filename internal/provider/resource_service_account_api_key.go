@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -47,6 +48,9 @@ type serviceAccountAPIKeyResourceModel struct {
 // Metadata returns the resource type name.
 func (r *serviceAccountAPIKeyResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_service_account_api_key"
+	// Read takes the identifying value from Kosli's answer, so the identity can
+	// change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
 }
 
 // IdentitySchema defines the resource identity: `service_account_name` and `id`, the same
@@ -309,10 +313,10 @@ func (r *serviceAccountAPIKeyResource) Delete(ctx context.Context, req resource.
 // "service_account_name/key_id". The raw key value cannot be recovered.
 func (r *serviceAccountAPIKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	imported, ok := importStateFromIDOrIdentity(ctx, req.ID, req.Identity, &resp.Diagnostics,
-		func(id string) (map[string]string, bool) {
+		func(id string, diags *diag.Diagnostics) (map[string]string, bool) {
 			parts := strings.SplitN(id, "/", 2)
 			if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-				resp.Diagnostics.AddError(
+				diags.AddError(
 					"Invalid Import ID",
 					fmt.Sprintf("Expected import ID in the format \"service_account_name/key_id\", got: %q", id),
 				)
