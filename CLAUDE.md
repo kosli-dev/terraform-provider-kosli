@@ -156,7 +156,8 @@ Every method that calls the API starts by tagging the context so requests carry 
 6. Add examples in `examples/resources/<resource_name>/`
 7. **Run `make docs` and commit the generated `docs/` files** — CI validates that docs are up to date; skipping this will break the build
 8. Make sure to update testing and update `internal/provider/provider_test.go` with new resources
-9. Make sure to update README
+9. Give the resource an identity (`internal/provider/identity.go`): an `IdentitySchema` built with `stringIdentitySchema`, `defer syncIdentityFromState(...)` in Create, Read and Update, and an `ImportState` that accepts an ID or an identity. Add the resource to `wantResourceIdentities` in `identity_test.go`, which fails for a resource without one, and an `import-by-identity.tf` example. Set `MutableIdentity` when an identifying attribute can change without a replacement: a rename in place, or a Read that takes the attribute from the API's answer (an action is read by number, so a rename in Kosli changes its name on refresh). Without the flag the framework fails that update or refresh with "Unexpected Identity Change"
+10. Make sure to update README
 
 > **Important:** Any time you add or modify a Terraform resource or data source (schema changes, new attributes, new resource types), you **must** run `make docs` and stage the generated files before committing. The CI pipeline validates examples and generated docs — missing or stale docs will cause the build to fail.
 

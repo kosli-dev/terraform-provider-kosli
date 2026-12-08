@@ -62,4 +62,10 @@ Custom attestation types can be imported using their name:
 
 {{codefile "shell" "examples/resources/kosli_custom_attestation_type/import.sh"}}
 
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an ID:
+
+{{codefile "terraform" "examples/resources/kosli_custom_attestation_type/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
 {{ .SchemaMarkdown | trimspace }}

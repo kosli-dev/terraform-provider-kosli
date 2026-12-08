@@ -18,6 +18,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &customAttestationTypeResource{}
+var _ resource.ResourceWithIdentity = &customAttestationTypeResource{}
 var _ resource.ResourceWithImportState = &customAttestationTypeResource{}
 
 // NewCustomAttestationTypeResource creates a new custom attestation type resource.
@@ -42,6 +43,14 @@ type customAttestationTypeResourceModel struct {
 // Metadata returns the resource type name.
 func (r *customAttestationTypeResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_custom_attestation_type"
+}
+
+// IdentitySchema defines the resource identity: `name`, the same
+// values the resource is imported by.
+func (r *customAttestationTypeResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "name", Description: "Name of the custom attestation type, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -181,6 +190,7 @@ func isArchivedTypeError(err error) bool {
 // Create creates the resource and sets the initial Terraform state.
 func (r *customAttestationTypeResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data customAttestationTypeResourceModel
 
 	// Read Terraform plan data into the model
@@ -239,6 +249,7 @@ func (r *customAttestationTypeResource) Create(ctx context.Context, req resource
 // Read refreshes the Terraform state with the latest data.
 func (r *customAttestationTypeResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data customAttestationTypeResourceModel
 
 	// Read Terraform prior state data into the model
@@ -280,6 +291,7 @@ func (r *customAttestationTypeResource) Read(ctx context.Context, req resource.R
 // Per the API behavior, updates create a new version of the attestation type.
 func (r *customAttestationTypeResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data customAttestationTypeResourceModel
 
 	// Read Terraform plan data into the model
@@ -353,6 +365,5 @@ func (r *customAttestationTypeResource) Delete(ctx context.Context, req resource
 
 // ImportState imports an existing resource into Terraform state.
 func (r *customAttestationTypeResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	// Import by name
-	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("name"), path.Root("name"), req, resp)
 }

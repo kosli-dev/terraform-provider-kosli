@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -20,6 +21,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &serviceAccountAPIKeyResource{}
+var _ resource.ResourceWithIdentity = &serviceAccountAPIKeyResource{}
 var _ resource.ResourceWithImportState = &serviceAccountAPIKeyResource{}
 
 // NewServiceAccountAPIKeyResource creates a new service account API key resource.
@@ -46,6 +48,18 @@ type serviceAccountAPIKeyResourceModel struct {
 // Metadata returns the resource type name.
 func (r *serviceAccountAPIKeyResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_service_account_api_key"
+	// Read takes the identifying value from Kosli's answer, so the identity can
+	// change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
+}
+
+// IdentitySchema defines the resource identity: `service_account_name` and `id`, the same
+// values the resource is imported by.
+func (r *serviceAccountAPIKeyResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "service_account_name", Description: "Name of the service account the key belongs to."},
+		identityAttribute{Name: "id", Description: "ID of the API key."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -139,6 +153,9 @@ func (r *serviceAccountAPIKeyResource) Configure(ctx context.Context, req resour
 // Create creates the resource and sets the initial Terraform state.
 func (r *serviceAccountAPIKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() {
+		syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "service_account_name", "id")
+	}()
 	var data serviceAccountAPIKeyResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -208,6 +225,9 @@ func (r *serviceAccountAPIKeyResource) Create(ctx context.Context, req resource.
 // Read refreshes the Terraform state with the latest data.
 func (r *serviceAccountAPIKeyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() {
+		syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "service_account_name", "id")
+	}()
 	var data serviceAccountAPIKeyResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -242,6 +262,9 @@ func (r *serviceAccountAPIKeyResource) Read(ctx context.Context, req resource.Re
 // in practice. It carries the plan through to state defensively.
 func (r *serviceAccountAPIKeyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() {
+		syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "service_account_name", "id")
+	}()
 	var plan serviceAccountAPIKeyResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -289,17 +312,24 @@ func (r *serviceAccountAPIKeyResource) Delete(ctx context.Context, req resource.
 // ImportState imports an existing API key using the composite ID
 // "service_account_name/key_id". The raw key value cannot be recovered.
 func (r *serviceAccountAPIKeyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	parts := strings.SplitN(req.ID, "/", 2)
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		resp.Diagnostics.AddError(
-			"Invalid Import ID",
-			fmt.Sprintf("Expected import ID in the format \"service_account_name/key_id\", got: %q", req.ID),
-		)
+	imported, ok := importStateFromIDOrIdentity(ctx, req.ID, req.Identity, &resp.Diagnostics,
+		func(id string, diags *diag.Diagnostics) (map[string]string, bool) {
+			parts := strings.SplitN(id, "/", 2)
+			if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+				diags.AddError(
+					"Invalid Import ID",
+					fmt.Sprintf("Expected import ID in the format \"service_account_name/key_id\", got: %q", id),
+				)
+				return nil, false
+			}
+			return map[string]string{"service_account_name": parts[0], "id": parts[1]}, true
+		}, "service_account_name", "id")
+	if !ok {
 		return
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("service_account_name"), parts[0])...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), parts[1])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("service_account_name"), imported["service_account_name"])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), imported["id"])...)
 }
 
 // mapAPIKeyToState maps the non-secret fields of an API response into the model.

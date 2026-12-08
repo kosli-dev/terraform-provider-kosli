@@ -14,6 +14,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &flowResource{}
+var _ resource.ResourceWithIdentity = &flowResource{}
 var _ resource.ResourceWithImportState = &flowResource{}
 
 // NewFlowResource creates a new flow resource.
@@ -37,6 +38,16 @@ type flowResourceModel struct {
 // Metadata returns the resource type name.
 func (r *flowResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_flow"
+	// A rename happens in place, so the name the identity holds can change.
+	resp.ResourceBehavior.MutableIdentity = true
+}
+
+// IdentitySchema defines the resource identity: `name`, the same
+// values the resource is imported by.
+func (r *flowResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "name", Description: "Name of the flow, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -98,6 +109,7 @@ func (r *flowResource) Configure(ctx context.Context, req resource.ConfigureRequ
 // Create creates the resource and sets the initial Terraform state.
 func (r *flowResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data flowResourceModel
 
 	// Read Terraform plan data into the model
@@ -165,6 +177,7 @@ func (r *flowResource) Create(ctx context.Context, req resource.CreateRequest, r
 // Read refreshes the Terraform state with the latest data.
 func (r *flowResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data flowResourceModel
 
 	// Read Terraform prior state data into the model
@@ -204,6 +217,7 @@ func (r *flowResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 // the remaining attributes are updated against the new name.
 func (r *flowResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data flowResourceModel
 	var oldData flowResourceModel
 
@@ -299,8 +313,7 @@ func (r *flowResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 // ImportState imports an existing resource into Terraform state.
 func (r *flowResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	// Import by name
-	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("name"), path.Root("name"), req, resp)
 }
 
 // mapFlowToModel maps a Flow API response to the Terraform resource model.

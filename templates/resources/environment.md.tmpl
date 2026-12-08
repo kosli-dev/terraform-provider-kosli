@@ -51,6 +51,12 @@ Environments can be imported using their name:
 
 {{codefile "shell" "examples/resources/kosli_environment/import.sh"}}
 
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an ID:
+
+{{codefile "terraform" "examples/resources/kosli_environment/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
 ## Renaming Environments
 
 Changing `name` renames the environment in place, the same as `kosli rename environment`. The environment keeps its identity, snapshot history and tags, and the plan shows an update rather than a replacement.

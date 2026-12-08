@@ -17,6 +17,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &environmentResource{}
+var _ resource.ResourceWithIdentity = &environmentResource{}
 var _ resource.ResourceWithImportState = &environmentResource{}
 
 // NewEnvironmentResource creates a new environment resource.
@@ -40,6 +41,16 @@ type environmentResourceModel struct {
 // Metadata returns the resource type name.
 func (r *environmentResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_environment"
+	// A rename happens in place, so the name the identity holds can change.
+	resp.ResourceBehavior.MutableIdentity = true
+}
+
+// IdentitySchema defines the resource identity: `name`, the same
+// values the resource is imported by.
+func (r *environmentResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "name", Description: "Name of the environment, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -103,6 +114,7 @@ func (r *environmentResource) Configure(ctx context.Context, req resource.Config
 // Create creates the resource and sets the initial Terraform state.
 func (r *environmentResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data environmentResourceModel
 
 	// Read Terraform plan data into the model
@@ -169,6 +181,7 @@ func (r *environmentResource) Create(ctx context.Context, req resource.CreateReq
 // Read refreshes the Terraform state with the latest data.
 func (r *environmentResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data environmentResourceModel
 
 	// Read Terraform prior state data into the model
@@ -209,6 +222,7 @@ func (r *environmentResource) Read(ctx context.Context, req resource.ReadRequest
 // can be cleared by sending empty values (see issue #122).
 func (r *environmentResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data environmentResourceModel
 	var oldData environmentResourceModel
 
@@ -303,8 +317,7 @@ func (r *environmentResource) Delete(ctx context.Context, req resource.DeleteReq
 
 // ImportState imports an existing resource into Terraform state.
 func (r *environmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	// Import by name
-	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("name"), path.Root("name"), req, resp)
 }
 
 // mapEnvToState maps an API Environment response to the Terraform resource model.

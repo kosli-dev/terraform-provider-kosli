@@ -19,6 +19,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &repoTagsResource{}
+var _ resource.ResourceWithIdentity = &repoTagsResource{}
 var _ resource.ResourceWithImportState = &repoTagsResource{}
 
 // NewRepoTagsResource creates a new repo tags resource.
@@ -41,6 +42,14 @@ type repoTagsResourceModel struct {
 // Metadata returns the resource type name.
 func (r *repoTagsResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_repo_tags"
+}
+
+// IdentitySchema defines the resource identity: `repo_id`, the same
+// values the resource is imported by.
+func (r *repoTagsResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "repo_id", Description: "Internal ID of the repo whose tags are managed."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -94,6 +103,7 @@ func (r *repoTagsResource) Configure(ctx context.Context, req resource.Configure
 // Create applies the planned tags to the repo.
 func (r *repoTagsResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "repo_id") }()
 	var data repoTagsResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -112,6 +122,7 @@ func (r *repoTagsResource) Create(ctx context.Context, req resource.CreateReques
 // Read refreshes the Terraform state with every tag on the repo.
 func (r *repoTagsResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "repo_id") }()
 	var data repoTagsResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -143,6 +154,7 @@ func (r *repoTagsResource) Read(ctx context.Context, req resource.ReadRequest, r
 // Update applies the planned tags to the repo.
 func (r *repoTagsResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "repo_id") }()
 	var data repoTagsResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -190,7 +202,7 @@ func (r *repoTagsResource) Delete(ctx context.Context, req resource.DeleteReques
 
 // ImportState imports a repo's tags by the repo's internal ID.
 func (r *repoTagsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("repo_id"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("repo_id"), path.Root("repo_id"), req, resp)
 }
 
 // replaceTags makes the repo's tags equal data.Tags. The diff is taken against

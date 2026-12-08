@@ -19,4 +19,10 @@ Controls can be imported using their identifier:
 
 {{codefile "shell" "examples/resources/kosli_control/import.sh"}}
 
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an ID:
+
+{{codefile "terraform" "examples/resources/kosli_control/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
 {{ .SchemaMarkdown | trimspace }}

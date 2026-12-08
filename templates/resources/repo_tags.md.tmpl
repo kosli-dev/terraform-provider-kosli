@@ -21,4 +21,10 @@ Repo tags can be imported using the repo's internal ID:
 
 {{codefile "shell" "examples/resources/kosli_repo_tags/import.sh"}}
 
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an ID:
+
+{{codefile "terraform" "examples/resources/kosli_repo_tags/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
 {{ .SchemaMarkdown | trimspace }}

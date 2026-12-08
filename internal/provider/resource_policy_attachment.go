@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -16,6 +17,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &policyAttachmentResource{}
+var _ resource.ResourceWithIdentity = &policyAttachmentResource{}
 var _ resource.ResourceWithImportState = &policyAttachmentResource{}
 
 // NewPolicyAttachmentResource creates a new policy attachment resource.
@@ -37,6 +39,15 @@ type policyAttachmentResourceModel struct {
 // Metadata returns the resource type name.
 func (r *policyAttachmentResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_policy_attachment"
+}
+
+// IdentitySchema defines the resource identity: `environment_name` and `policy_name`, the same
+// values the resource is imported by.
+func (r *policyAttachmentResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "environment_name", Description: "Name of the environment the policy is attached to."},
+		identityAttribute{Name: "policy_name", Description: "Name of the attached policy."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -88,6 +99,9 @@ func (r *policyAttachmentResource) Configure(ctx context.Context, req resource.C
 // Create attaches the policy to the environment.
 func (r *policyAttachmentResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() {
+		syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "environment_name", "policy_name")
+	}()
 	var data policyAttachmentResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -112,6 +126,9 @@ func (r *policyAttachmentResource) Create(ctx context.Context, req resource.Crea
 // Read verifies the policy attachment still exists.
 func (r *policyAttachmentResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() {
+		syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "environment_name", "policy_name")
+	}()
 	var data policyAttachmentResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -188,15 +205,22 @@ func (r *policyAttachmentResource) Delete(ctx context.Context, req resource.Dele
 // ImportState imports an existing policy attachment by its composite ID.
 // The expected import ID format is: {environment_name}/{policy_name}
 func (r *policyAttachmentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	parts := strings.SplitN(req.ID, "/", 2)
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		resp.Diagnostics.AddError(
-			"Invalid Import ID",
-			fmt.Sprintf("Expected import ID in format 'environment_name/policy_name', got: %q", req.ID),
-		)
+	imported, ok := importStateFromIDOrIdentity(ctx, req.ID, req.Identity, &resp.Diagnostics,
+		func(id string, diags *diag.Diagnostics) (map[string]string, bool) {
+			parts := strings.SplitN(id, "/", 2)
+			if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+				diags.AddError(
+					"Invalid Import ID",
+					fmt.Sprintf("Expected import ID in format 'environment_name/policy_name', got: %q", id),
+				)
+				return nil, false
+			}
+			return map[string]string{"environment_name": parts[0], "policy_name": parts[1]}, true
+		}, "environment_name", "policy_name")
+	if !ok {
 		return
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_name"), parts[0])...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("policy_name"), parts[1])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("environment_name"), imported["environment_name"])...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("policy_name"), imported["policy_name"])...)
 }

@@ -29,4 +29,10 @@ Notification configs can be imported using their notification type:
 
 {{codefile "shell" "examples/resources/kosli_notification_config/import.sh"}}
 
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an ID:
+
+{{codefile "terraform" "examples/resources/kosli_notification_config/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
 {{ .SchemaMarkdown | trimspace }}

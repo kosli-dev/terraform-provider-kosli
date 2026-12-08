@@ -15,6 +15,7 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &policyResource{}
+var _ resource.ResourceWithIdentity = &policyResource{}
 var _ resource.ResourceWithImportState = &policyResource{}
 var _ resource.ResourceWithUpgradeState = &policyResource{}
 var _ resource.ResourceWithModifyPlan = &policyResource{}
@@ -41,6 +42,17 @@ type policyResourceModel struct {
 // Metadata returns the resource type name.
 func (r *policyResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_policy"
+	// Read takes the identifying value from Kosli's answer, so the identity can
+	// change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
+}
+
+// IdentitySchema defines the resource identity: `name`, the same
+// values the resource is imported by.
+func (r *policyResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "name", Description: "Name of the policy, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -138,6 +150,7 @@ func (r *policyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 // Create creates the resource and sets the initial Terraform state.
 func (r *policyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data policyResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -176,6 +189,7 @@ func (r *policyResource) Create(ctx context.Context, req resource.CreateRequest,
 // Read refreshes the Terraform state with the latest data.
 func (r *policyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data policyResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -203,6 +217,7 @@ func (r *policyResource) Read(ctx context.Context, req resource.ReadRequest, res
 // Update updates the resource. Updating a policy creates a new immutable version.
 func (r *policyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data policyResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -247,7 +262,7 @@ func (r *policyResource) Delete(ctx context.Context, req resource.DeleteRequest,
 // ImportState imports an existing policy by name.
 // The content attribute is populated from the API response.
 func (r *policyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("name"), path.Root("name"), req, resp)
 }
 
 // latestPolicyVersion returns the PolicyVersion with the highest Version number

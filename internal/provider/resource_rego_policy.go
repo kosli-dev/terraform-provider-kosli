@@ -32,6 +32,7 @@ const (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &regoPolicyResource{}
+var _ resource.ResourceWithIdentity = &regoPolicyResource{}
 var _ resource.ResourceWithImportState = &regoPolicyResource{}
 var _ resource.ResourceWithModifyPlan = &regoPolicyResource{}
 
@@ -70,6 +71,16 @@ type regoPolicyResourceModel struct {
 // Metadata returns the resource type name.
 func (r *regoPolicyResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_rego_policy"
+	// A change of letter case in identifier is an update in place, so the identity can change.
+	resp.ResourceBehavior.MutableIdentity = true
+}
+
+// IdentitySchema defines the resource identity: `identifier`, the same
+// values the resource is imported by.
+func (r *regoPolicyResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "identifier", Description: "Identifier of the rego policy, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -268,6 +279,7 @@ func keepRegoPolicyBundleAttributes(plan, state *regoPolicyResourceModel) {
 // Create publishes the first version and sets the initial Terraform state.
 func (r *regoPolicyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "identifier") }()
 	var data regoPolicyResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -292,6 +304,7 @@ func (r *regoPolicyResource) Create(ctx context.Context, req resource.CreateRequ
 // Read refreshes the Terraform state with the policy's current version.
 func (r *regoPolicyResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "identifier") }()
 	var data regoPolicyResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -316,6 +329,7 @@ func (r *regoPolicyResource) Read(ctx context.Context, req resource.ReadRequest,
 // version only when the files or the input schema changed.
 func (r *regoPolicyResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "identifier") }()
 	var data regoPolicyResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -390,7 +404,7 @@ func (r *regoPolicyResource) archive(ctx context.Context, identifier string) dia
 // downloads the current version's files into state. An archived policy reads
 // as gone, so it has to be unarchived in Kosli before it can be imported.
 func (r *regoPolicyResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("identifier"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("identifier"), path.Root("identifier"), req, resp)
 }
 
 // publish sends the model's bundle and metadata, waits for the returned

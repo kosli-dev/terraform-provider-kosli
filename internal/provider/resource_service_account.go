@@ -23,6 +23,7 @@ var serviceAccountNameRegexp = regexp.MustCompile(`^[a-zA-Z0-9\-]+$`)
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var _ resource.Resource = &serviceAccountResource{}
+var _ resource.ResourceWithIdentity = &serviceAccountResource{}
 var _ resource.ResourceWithImportState = &serviceAccountResource{}
 
 // NewServiceAccountResource creates a new service account resource.
@@ -49,6 +50,17 @@ type serviceAccountResourceModel struct {
 // Metadata returns the resource type name.
 func (r *serviceAccountResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_service_account"
+	// Read takes the identifying value from Kosli's answer, so the identity can
+	// change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
+}
+
+// IdentitySchema defines the resource identity: `name`, the same
+// values the resource is imported by.
+func (r *serviceAccountResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = stringIdentitySchema(
+		identityAttribute{Name: "name", Description: "Name of the service account, unique within the organization."},
+	)
 }
 
 // Schema defines the schema for the resource.
@@ -133,6 +145,7 @@ func (r *serviceAccountResource) Configure(ctx context.Context, req resource.Con
 // Create creates the resource and sets the initial Terraform state.
 func (r *serviceAccountResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	ctx = resourceOperation(ctx, r, opCreate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data serviceAccountResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -163,6 +176,7 @@ func (r *serviceAccountResource) Create(ctx context.Context, req resource.Create
 // Read refreshes the Terraform state with the latest data.
 func (r *serviceAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	ctx = resourceOperation(ctx, r, opRead)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data serviceAccountResourceModel
 
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -192,6 +206,7 @@ func (r *serviceAccountResource) Read(ctx context.Context, req resource.ReadRequ
 // Update updates the resource and sets the updated Terraform state on success.
 func (r *serviceAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	ctx = resourceOperation(ctx, r, opUpdate)
+	defer func() { syncIdentityFromState(ctx, resp.State, resp.Identity, &resp.Diagnostics, "name") }()
 	var data serviceAccountResourceModel
 
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -250,7 +265,7 @@ func (r *serviceAccountResource) Delete(ctx context.Context, req resource.Delete
 
 // ImportState imports an existing resource into Terraform state by name.
 func (r *serviceAccountResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("name"), req, resp)
+	resource.ImportStatePassthroughWithIdentity(ctx, path.Root("name"), path.Root("name"), req, resp)
 }
 
 // mapServiceAccountToState maps an API response into the resource model.

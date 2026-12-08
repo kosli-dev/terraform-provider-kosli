@@ -98,6 +98,12 @@ Logical environments can be imported using their name:
 
 {{codefile "shell" "examples/resources/kosli_logical_environment/import.sh"}}
 
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an ID:
+
+{{codefile "terraform" "examples/resources/kosli_logical_environment/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
 ## Renaming Logical Environments
 
 Changing `name` renames the logical environment in place, the same as `kosli rename environment`. The logical environment keeps its identity, snapshot history, included environments and tags, and the plan shows an update rather than a replacement.
