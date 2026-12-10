@@ -63,7 +63,7 @@ resource "kosli_action" "test" {
   name         = %[1]q
   environments = [kosli_environment.test.name]
   triggers     = ["ON_NON_COMPLIANT_ENV"]
-  webhook_url  = "https://hooks.example.com/kosli-test"
+  webhooks     = ["https://hooks.example.com/kosli-test"]
 }
 
 data "kosli_action" "test" {
