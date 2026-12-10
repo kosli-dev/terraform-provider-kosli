@@ -110,6 +110,27 @@ jobs:
           tail -n 100 CHANGELOG.md 2>/dev/null > /tmp/changelog-inputs/existing.txt || : > /tmp/changelog-inputs/existing.txt
           printf 'VERSION=%s\nDATE=%s\n' "$VERSION" "$DATE" > /tmp/changelog-inputs/meta.txt
 
+      # Model IDs come from the org variables CLAUDE_OPUS_MODEL and CLAUDE_SONNET_MODEL,
+      # with pinned fallbacks. They are checked to be bare model IDs, so a variable can
+      # change the model but cannot add other flags to claude_args.
+      - name: Resolve Claude models
+        id: models
+        if: steps.version.outputs.version != ''
+        env:
+          OPUS: ${{ vars.CLAUDE_OPUS_MODEL || 'claude-opus-5-5' }}
+          SONNET: ${{ vars.CLAUDE_SONNET_MODEL || 'claude-sonnet-5-5' }}
+        run: |
+          set -euo pipefail
+          for m in "$OPUS" "$SONNET"; do
+            if [[ ! "$m" =~ ^claude-[a-z0-9-]+$ ]]; then
+              echo "::error::Not a Claude model ID: '$m'. Check the CLAUDE_OPUS_MODEL and CLAUDE_SONNET_MODEL variables."
+              exit 1
+            fi
+          done
+          echo "opus=$OPUS" >> "$GITHUB_OUTPUT"
+          echo "sonnet=$SONNET" >> "$GITHUB_OUTPUT"
+          echo "Claude models: opus=$OPUS sonnet=$SONNET" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Generate changelog entry
         if: steps.version.outputs.version != ''
         uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
@@ -130,7 +151,7 @@ jobs:
 
             Write the result to /tmp/entry.md and do not modify any other files.
           claude_args: |
-            --model claude-sonnet-5-5
+            --model ${{ steps.models.outputs.sonnet }}
             --allowedTools "Read,Write"
 
       - name: Insert changelog entry
