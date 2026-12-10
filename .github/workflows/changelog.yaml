@@ -130,7 +130,7 @@ jobs:
 
             Write the result to /tmp/entry.md and do not modify any other files.
           claude_args: |
-            --model claude-sonnet-5
+            --model claude-sonnet-5-5
             --allowedTools "Read,Write"
 
       - name: Insert changelog entry
