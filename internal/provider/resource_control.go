@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 
@@ -213,7 +214,13 @@ func (r *controlResource) Create(ctx context.Context, req resource.CreateRequest
 		}
 	}
 
+	planned := data
 	mapControlToState(ctx, control, &data, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	keepPlannedControlValues(planned, &data)
+	storeControlAPIValues(ctx, resp.Private, control, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -255,7 +262,17 @@ func (r *controlResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
+	prior := data
+	seen := loadControlAPIValues(ctx, req.Private, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	mapControlToState(ctx, control, &data, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	keepConfiguredControlValues(ctx, control, seen, prior, &data, &resp.Diagnostics)
+	storeControlAPIValues(ctx, resp.Private, control, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -325,7 +342,13 @@ func (r *controlResource) Update(ctx context.Context, req resource.UpdateRequest
 		}
 	}
 
+	planned := data
 	mapControlToState(ctx, control, &data, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	keepPlannedControlValues(planned, &data)
+	storeControlAPIValues(ctx, resp.Private, control, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -387,6 +410,113 @@ func linksFromState(ctx context.Context, links types.Map, diags *diag.Diagnostic
 	var result map[string]string
 	diags.Append(links.ElementsAs(ctx, &result, false)...)
 	return result
+}
+
+// controlAPIValuesKey is the private state key under which the resource keeps
+// the name, description and links exactly as Kosli last returned them.
+const controlAPIValuesKey = "api_values"
+
+// controlAPIValues are the attributes Kosli normalizes before storing them: it
+// trims whitespace from name and description and normalizes them to Unicode
+// NFC, and it parses every link URL and writes it back in a canonical form
+// (lowercase host, no trailing slash, and more). State keeps the configured
+// spelling, so the post-apply consistency check passes and the next plan is
+// empty. This record of what Kosli answered is what lets Read tell that
+// spelling apart from a change made outside Terraform, without the provider
+// having to reproduce the API's normalization.
+type controlAPIValues struct {
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	Links       map[string]string `json:"links"`
+}
+
+// privateStateReader and privateStateWriter are the parts of the framework's
+// private state that the control resource uses.
+type privateStateReader interface {
+	GetKey(ctx context.Context, key string) ([]byte, diag.Diagnostics)
+}
+
+type privateStateWriter interface {
+	SetKey(ctx context.Context, key string, value []byte) diag.Diagnostics
+}
+
+// loadControlAPIValues returns the values recorded by storeControlAPIValues.
+// It returns nil when there is no record: after an import, or for state
+// written by a provider version that did not keep one. An unreadable record
+// counts as none, and Read then takes the API's values.
+func loadControlAPIValues(ctx context.Context, private privateStateReader, diags *diag.Diagnostics) *controlAPIValues {
+	raw, d := private.GetKey(ctx, controlAPIValuesKey)
+	diags.Append(d...)
+	if diags.HasError() || len(raw) == 0 {
+		return nil
+	}
+	var values controlAPIValues
+	if err := json.Unmarshal(raw, &values); err != nil {
+		return nil
+	}
+	return &values
+}
+
+// storeControlAPIValues records the name, description and links of an API
+// response in private state.
+func storeControlAPIValues(ctx context.Context, private privateStateWriter, control *client.Control, diags *diag.Diagnostics) {
+	raw, err := json.Marshal(controlAPIValues{
+		Name:        control.Name,
+		Description: control.Description,
+		Links:       control.Links,
+	})
+	if err != nil {
+		diags.AddError("Error Recording Control Values", fmt.Sprintf("Could not encode the values of control %q: %s", control.Identifier, err.Error()))
+		return
+	}
+	diags.Append(private.SetKey(ctx, controlAPIValuesKey, raw)...)
+}
+
+// keepPlannedControlValues restores the planned name, description and links
+// after a create or update. The API answers with its normalized form of what
+// was just sent, and Terraform fails the apply with "Provider produced
+// inconsistent result after apply" unless state holds the planned value.
+func keepPlannedControlValues(planned controlResourceModel, data *controlResourceModel) {
+	data.Name = planned.Name
+	data.Description = planned.Description
+	data.Links = planned.Links
+}
+
+// keepConfiguredControlValues keeps the prior state's spelling of every value
+// the API returns unchanged since seen was recorded. A value that differs from
+// seen was changed outside Terraform, and data keeps the API's value so the
+// plan shows the difference. Links are compared one by one, so a link changed
+// in Kosli shows up on its own. With no record (seen is nil), data is left as
+// mapped from the API.
+func keepConfiguredControlValues(ctx context.Context, control *client.Control, seen *controlAPIValues, prior controlResourceModel, data *controlResourceModel, diags *diag.Diagnostics) {
+	if seen == nil {
+		return
+	}
+	if control.Name == seen.Name && !prior.Name.IsNull() && !prior.Name.IsUnknown() {
+		data.Name = prior.Name
+	}
+	if control.Description == seen.Description && !prior.Description.IsUnknown() {
+		data.Description = prior.Description
+	}
+
+	priorLinks := linksFromState(ctx, prior.Links, diags)
+	if diags.HasError() || len(priorLinks) == 0 || len(control.Links) == 0 {
+		return
+	}
+	links := make(map[string]string, len(control.Links))
+	for name, url := range control.Links {
+		links[name] = url
+		priorURL, configured := priorLinks[name]
+		if seenURL, recorded := seen.Links[name]; configured && recorded && seenURL == url {
+			links[name] = priorURL
+		}
+	}
+	linksValue, d := types.MapValueFrom(ctx, types.StringType, links)
+	diags.Append(d...)
+	if diags.HasError() {
+		return
+	}
+	data.Links = linksValue
 }
 
 // mapControlToState maps an API response into the resource model.

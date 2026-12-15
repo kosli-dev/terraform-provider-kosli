@@ -244,6 +244,66 @@ func TestAccControlResource_forceRecreate(t *testing.T) {
 	})
 }
 
+// TestAccControlResource_normalizedValues covers values Kosli normalizes before
+// storing them (issue #359): it trims name and description, and rewrites link
+// URLs in a canonical form. Each apply must succeed with state holding the
+// configured spelling, and the plan the test framework runs after each step
+// must be empty.
+func TestAccControlResource_normalizedValues(t *testing.T) {
+	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
+	resourceName := "kosli_control.test"
+
+	config := func(name, description, docsLink, runbookLink string) string {
+		return fmt.Sprintf(`
+resource "kosli_control" "test" {
+  identifier  = %[1]q
+  name        = %[2]q
+  description = %[3]q
+  links = {
+    docs    = %[4]q
+    runbook = %[5]q
+  }
+}
+`, rIdentifier, name, description, docsLink, runbookLink)
+	}
+	check := func(name, description, docsLink, runbookLink string) resource.TestCheckFunc {
+		return resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr(resourceName, "name", name),
+			resource.TestCheckResourceAttr(resourceName, "description", description),
+			resource.TestCheckResourceAttr(resourceName, "links.docs", docsLink),
+			resource.TestCheckResourceAttr(resourceName, "links.runbook", runbookLink),
+		)
+	}
+
+	created := []string{" Trim check ", "Ends in a newline.\n", "https://example.com/docs/", "https://Example.COM/runbook"}
+	updated := []string{"Trim check\t", "  Starts with whitespace.", "https://example.com", "https://example.com:443/a/../runbook//"}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config(created[0], created[1], created[2], created[3]),
+				Check:  check(created[0], created[1], created[2], created[3]),
+			},
+			{
+				Config: config(updated[0], updated[1], updated[2], updated[3]),
+				Check:  check(updated[0], updated[1], updated[2], updated[3]),
+			},
+			// A refresh of unchanged values, then values already in the
+			// API's form.
+			{
+				RefreshState: true,
+				Check:        check(updated[0], updated[1], updated[2], updated[3]),
+			},
+			{
+				Config: config("Trim check", "Starts with whitespace.", "https://example.com", "https://example.com/runbook"),
+				Check:  check("Trim check", "Starts with whitespace.", "https://example.com", "https://example.com/runbook"),
+			},
+		},
+	})
+}
+
 func testAccControlResourceConfig(identifier, name string) string {
 	return fmt.Sprintf(`
 resource "kosli_control" "test" {
