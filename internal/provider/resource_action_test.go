@@ -4,7 +4,6 @@ import (
 	"context"
 	"reflect"
 	"sort"
-	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -38,11 +37,14 @@ func TestActionResource_Schema(t *testing.T) {
 	}
 
 	attrs := resp.Schema.Attributes
-	expectedAttrs := []string{"name", "environments", "triggers", "webhook_url", "number", "created_by", "last_modified_at"}
+	expectedAttrs := []string{"name", "environments", "triggers", "webhooks", "number", "created_by", "last_modified_at"}
 	for _, attr := range expectedAttrs {
 		if _, exists := attrs[attr]; !exists {
 			t.Errorf("Expected attribute %q to exist in schema", attr)
 		}
+	}
+	if _, exists := attrs["webhook_url"]; exists {
+		t.Error("Expected 'webhook_url' to not exist in schema")
 	}
 	if _, exists := attrs["payload_version"]; exists {
 		t.Error("Expected 'payload_version' to not exist in schema")
@@ -57,7 +59,7 @@ func TestActionResource_Schema(t *testing.T) {
 	if !attrs["triggers"].IsRequired() {
 		t.Error("Expected 'triggers' to be required")
 	}
-	for _, name := range []string{"webhook_url", "emails", "slack_webhooks", "webhooks"} {
+	for _, name := range []string{"emails", "slack_webhooks", "webhooks"} {
 		attr, exists := attrs[name]
 		if !exists {
 			t.Errorf("Expected attribute %q to exist in schema", name)
@@ -67,7 +69,7 @@ func TestActionResource_Schema(t *testing.T) {
 			t.Errorf("Expected %q to be optional", name)
 		}
 	}
-	for _, name := range []string{"webhook_url", "slack_webhooks", "webhooks"} {
+	for _, name := range []string{"slack_webhooks", "webhooks"} {
 		if attr, exists := attrs[name]; exists && !attr.IsSensitive() {
 			t.Errorf("Expected %q to be sensitive", name)
 		}
@@ -126,7 +128,6 @@ func TestActionResourceModel_Structure(t *testing.T) {
 		Name:           types.StringValue("compliance-alerts"),
 		Environments:   envList,
 		Triggers:       trigList,
-		WebhookURL:     types.StringValue("https://hooks.example.com/kosli"),
 		Number:         types.Int64Value(1),
 		CreatedBy:      types.StringValue("user@example.com"),
 		LastModifiedAt: types.StringValue("2021-10-01T21:24:17Z"),
@@ -137,9 +138,6 @@ func TestActionResourceModel_Structure(t *testing.T) {
 	}
 	if model.Number.ValueInt64() != 1 {
 		t.Error("Expected Number to be 1")
-	}
-	if model.WebhookURL.ValueString() != "https://hooks.example.com/kosli" {
-		t.Error("Expected WebhookURL to be set correctly")
 	}
 }
 
@@ -156,95 +154,6 @@ func TestNewActionResource(t *testing.T) {
 func TestActionResource_Implements(t *testing.T) {
 	var _ resource.Resource = &actionResource{}
 	var _ resource.ResourceWithImportState = &actionResource{}
-}
-
-// TestMapActionResponseToModel_PreservesWebhookURLWhenAPIReturnsEmpty verifies that
-// webhook_url in state is not overwritten when the API redacts it (returns "").
-// This guards against the bug where every terraform refresh would blank the webhook URL.
-func TestMapActionResponseToModel_PreservesWebhookURLWhenAPIReturnsEmpty(t *testing.T) {
-	ctx := context.TODO()
-	existingURL := "https://hooks.example.com/my-secret-webhook"
-
-	data := actionResourceModel{
-		WebhookURL: types.StringValue(existingURL),
-	}
-
-	action := &client.ActionResponse{
-		Name:   "my-action",
-		Number: 1,
-		Targets: []client.ActionTarget{
-			{Type: "WEBHOOK", Webhook: ""},
-		},
-		Environments: []string{"prod"},
-		Triggers:     []string{"ON_NON_COMPLIANT_ENV"},
-	}
-
-	diags := mapActionResponseToModel(ctx, action, &data)
-	if diags.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", diags)
-	}
-
-	if data.WebhookURL.ValueString() != existingURL {
-		t.Errorf("expected webhook_url %q to be preserved, got %q", existingURL, data.WebhookURL.ValueString())
-	}
-}
-
-// TestMapActionResponseToModel_UpdatesWebhookURLWhenAPIReturnsValue verifies that
-// webhook_url is updated when the API does return a value.
-func TestMapActionResponseToModel_UpdatesWebhookURLWhenAPIReturnsValue(t *testing.T) {
-	ctx := context.TODO()
-
-	data := actionResourceModel{
-		WebhookURL: types.StringValue("https://old.example.com/hook"),
-	}
-
-	newURL := "https://new.example.com/hook"
-	action := &client.ActionResponse{
-		Name:   "my-action",
-		Number: 1,
-		Targets: []client.ActionTarget{
-			{Type: "WEBHOOK", Webhook: newURL},
-		},
-		Environments: []string{"prod"},
-		Triggers:     []string{"ON_NON_COMPLIANT_ENV"},
-	}
-
-	diags := mapActionResponseToModel(ctx, action, &data)
-	if diags.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", diags)
-	}
-
-	if data.WebhookURL.ValueString() != newURL {
-		t.Errorf("expected webhook_url %q, got %q", newURL, data.WebhookURL.ValueString())
-	}
-}
-
-// TestMapActionResponseToModel_PreservesWebhookURLWhenNoTargets verifies that
-// webhook_url is preserved when the API returns no targets.
-func TestMapActionResponseToModel_PreservesWebhookURLWhenNoTargets(t *testing.T) {
-	ctx := context.TODO()
-	existingURL := "https://hooks.example.com/my-webhook"
-
-	data := actionResourceModel{
-		WebhookURL: types.StringValue(existingURL),
-	}
-
-	action := &client.ActionResponse{
-		Name:         "my-action",
-		Number:       1,
-		Targets:      []client.ActionTarget{},
-		Environments: []string{"prod"},
-		Triggers:     []string{"ON_NON_COMPLIANT_ENV"},
-	}
-
-	diags := mapActionResponseToModel(ctx, action, &data)
-	if diags.HasError() {
-		t.Fatalf("unexpected diagnostics: %v", diags)
-	}
-
-	if data.WebhookURL.ValueString() != existingURL {
-		t.Errorf("expected webhook_url %q to be preserved, got %q", existingURL, data.WebhookURL.ValueString())
-	}
 }
 
 // TestMapActionResponseToModel_MapsAllFields verifies that non-sensitive fields are
@@ -282,9 +191,6 @@ func TestMapActionResponseToModel_MapsAllFields(t *testing.T) {
 	if data.LastModifiedAt.ValueString() != "2021-10-01T21:24:17Z" {
 		t.Errorf("expected LastModifiedAt 2021-10-01T21:24:17Z, got %s", data.LastModifiedAt.ValueString())
 	}
-	if !data.WebhookURL.IsNull() {
-		t.Errorf("expected the deprecated webhook_url to stay null, got %q", data.WebhookURL.ValueString())
-	}
 	var webhooks []string
 	data.Webhooks.ElementsAs(ctx, &webhooks, false)
 	if len(webhooks) != 1 || webhooks[0] != "https://hooks.example.com/kosli" {
@@ -310,7 +216,7 @@ func TestBuildActionRequest(t *testing.T) {
 		Name:         types.StringValue("my-action"),
 		Environments: envList,
 		Triggers:     trigList,
-		WebhookURL:   types.StringValue("https://hooks.example.com/kosli"),
+		Webhooks:     stringSet(t, "https://hooks.example.com/kosli"),
 	}
 
 	req, diags := buildActionRequest(ctx, &data)
@@ -365,8 +271,8 @@ func setElements(t *testing.T, set types.Set) []string {
 
 func TestActionResource_ConfigValidators(t *testing.T) {
 	r := &actionResource{}
-	if got := len(r.ConfigValidators(context.Background())); got != 2 {
-		t.Errorf("expected 2 config validators (at least one target, webhook_url vs webhooks), got %d", got)
+	if got := len(r.ConfigValidators(context.Background())); got != 1 {
+		t.Errorf("expected 1 config validator (at least one target), got %d", got)
 	}
 }
 
@@ -379,7 +285,6 @@ func TestBuildActionRequest_AllTargetTypes(t *testing.T) {
 		Name:          types.StringValue("my-action"),
 		Environments:  envList,
 		Triggers:      trigList,
-		WebhookURL:    types.StringNull(),
 		Emails:        stringSet(t, "a@example.com", "b@example.com"),
 		SlackWebhooks: stringSet(t, "https://hooks.slack.com/services/T/B/X"),
 		Webhooks:      stringSet(t, "https://hooks.example.com/one"),
@@ -432,13 +337,12 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 	null := types.SetNull(types.StringType)
 
 	tests := []struct {
-		name           string
-		prior          actionResourceModel
-		targets        []client.ActionTarget
-		wantWebhookURL types.String
-		wantEmails     []string
-		wantSlack      []string
-		wantWebhooks   []string
+		name         string
+		prior        actionResourceModel
+		targets      []client.ActionTarget
+		wantEmails   []string
+		wantSlack    []string
+		wantWebhooks []string
 	}{
 		{
 			name:  "attributes in use keep each target type in its own attribute",
@@ -448,10 +352,9 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 				{Type: "SLACK", Webhook: slack},
 				{Type: "WEBHOOK", Webhook: hookA, PayloadVersion: "1.0"},
 			},
-			wantWebhookURL: types.StringNull(),
-			wantEmails:     []string{"a@example.com"},
-			wantSlack:      []string{slack},
-			wantWebhooks:   []string{hookA},
+			wantEmails:   []string{"a@example.com"},
+			wantSlack:    []string{slack},
+			wantWebhooks: []string{hookA},
 		},
 		{
 			name:  "emails from several EMAIL targets merge",
@@ -460,48 +363,26 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 				{Type: "EMAIL", Emails: []string{"a@example.com"}},
 				{Type: "EMAIL", Emails: []string{"b@example.com"}},
 			},
-			wantWebhookURL: types.StringNull(),
-			wantEmails:     []string{"a@example.com", "b@example.com"},
+			wantEmails: []string{"a@example.com", "b@example.com"},
 		},
 		{
-			name:  "webhook_url in use keeps its target and reports the others as drift",
-			prior: actionResourceModel{WebhookURL: types.StringValue(hookB), Emails: null, SlackWebhooks: null, Webhooks: null},
-			targets: []client.ActionTarget{
-				{Type: "WEBHOOK", Webhook: hookA},
-				{Type: "WEBHOOK", Webhook: hookB},
-				{Type: "SLACK", Webhook: slack},
-			},
-			wantWebhookURL: types.StringValue(hookB),
-			wantSlack:      []string{slack},
-			wantWebhooks:   []string{hookA},
+			name:         "import of a single webhook fills webhooks",
+			prior:        actionResourceModel{},
+			targets:      []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}, {Type: "EMAIL", Emails: []string{"a@example.com"}}},
+			wantWebhooks: []string{hookA},
+			wantEmails:   []string{"a@example.com"},
 		},
 		{
-			name:           "webhook_url keeps the configured spelling of a normalized URL",
-			prior:          actionResourceModel{WebhookURL: types.StringValue("https://Hooks.Example.com/a/"), Emails: null, SlackWebhooks: null, Webhooks: null},
-			targets:        []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}},
-			wantWebhookURL: types.StringValue("https://Hooks.Example.com/a/"),
+			name:       "import stores no webhook when the API withholds its URL",
+			prior:      actionResourceModel{},
+			targets:    []client.ActionTarget{{Type: "WEBHOOK", Webhook: ""}, {Type: "EMAIL", Emails: []string{"a@example.com"}}},
+			wantEmails: []string{"a@example.com"},
 		},
 		{
-			name:           "import of a single webhook fills webhooks, not the deprecated webhook_url",
-			prior:          actionResourceModel{},
-			targets:        []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}, {Type: "EMAIL", Emails: []string{"a@example.com"}}},
-			wantWebhookURL: types.StringNull(),
-			wantWebhooks:   []string{hookA},
-			wantEmails:     []string{"a@example.com"},
-		},
-		{
-			name:           "import stores no webhook when the API withholds its URL",
-			prior:          actionResourceModel{},
-			targets:        []client.ActionTarget{{Type: "WEBHOOK", Webhook: ""}, {Type: "EMAIL", Emails: []string{"a@example.com"}}},
-			wantWebhookURL: types.StringNull(),
-			wantEmails:     []string{"a@example.com"},
-		},
-		{
-			name:           "import of several webhooks fills webhooks",
-			prior:          actionResourceModel{},
-			targets:        []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}, {Type: "WEBHOOK", Webhook: hookB}},
-			wantWebhookURL: types.StringNull(),
-			wantWebhooks:   []string{hookA, hookB},
+			name:         "import of several webhooks fills webhooks",
+			prior:        actionResourceModel{},
+			targets:      []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}, {Type: "WEBHOOK", Webhook: hookB}},
+			wantWebhooks: []string{hookA, hookB},
 		},
 		{
 			name:  "webhooks keeps its values when the API returns an empty URL",
@@ -510,8 +391,7 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 				{Type: "WEBHOOK", Webhook: ""},
 				{Type: "WEBHOOK", Webhook: ""},
 			},
-			wantWebhookURL: types.StringNull(),
-			wantWebhooks:   []string{hookA, hookB},
+			wantWebhooks: []string{hookA, hookB},
 		},
 		{
 			name:  "slack_webhooks keeps its values when the API returns an empty URL",
@@ -520,25 +400,29 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 				{Type: "EMAIL", Emails: []string{"a@example.com"}},
 				{Type: "SLACK", Webhook: ""},
 			},
-			wantWebhookURL: types.StringNull(),
-			wantEmails:     []string{"a@example.com"},
-			wantSlack:      []string{slack},
+			wantEmails: []string{"a@example.com"},
+			wantSlack:  []string{slack},
 		},
 		{
-			name:  "webhook_url and webhooks keep their values when one URL comes back empty",
-			prior: actionResourceModel{WebhookURL: types.StringValue(hookA), Emails: null, SlackWebhooks: null, Webhooks: null},
+			name:         "webhooks keeps the configured spelling of a normalized URL",
+			prior:        actionResourceModel{Emails: null, SlackWebhooks: null, Webhooks: stringSet(t, "https://Hooks.Example.com/a/")},
+			targets:      []client.ActionTarget{{Type: "WEBHOOK", Webhook: hookA}},
+			wantWebhooks: []string{"https://Hooks.Example.com/a/"},
+		},
+		{
+			name:  "webhooks keeps its values when one URL comes back empty",
+			prior: actionResourceModel{Emails: null, SlackWebhooks: null, Webhooks: stringSet(t, hookA)},
 			targets: []client.ActionTarget{
 				{Type: "WEBHOOK", Webhook: ""},
 				{Type: "WEBHOOK", Webhook: hookB},
 			},
-			wantWebhookURL: types.StringValue(hookA),
+			wantWebhooks: []string{hookA},
 		},
 		{
-			name:           "a Slack target never lands in webhook_url",
-			prior:          actionResourceModel{},
-			targets:        []client.ActionTarget{{Type: "SLACK", Webhook: slack}},
-			wantWebhookURL: types.StringNull(),
-			wantSlack:      []string{slack},
+			name:      "a Slack target never lands in webhooks",
+			prior:     actionResourceModel{},
+			targets:   []client.ActionTarget{{Type: "SLACK", Webhook: slack}},
+			wantSlack: []string{slack},
 		},
 	}
 
@@ -551,9 +435,6 @@ func TestMapActionResponseToModel_Targets(t *testing.T) {
 			}
 			if diags := mapActionResponseToModel(context.Background(), action, &data); diags.HasError() {
 				t.Fatalf("unexpected diagnostics: %v", diags)
-			}
-			if !data.WebhookURL.Equal(tt.wantWebhookURL) {
-				t.Errorf("webhook_url: got %v, want %v", data.WebhookURL, tt.wantWebhookURL)
 			}
 			if got := setElements(t, data.Emails); !reflect.DeepEqual(got, tt.wantEmails) {
 				t.Errorf("emails: got %v, want %v", got, tt.wantEmails)
@@ -598,18 +479,10 @@ func TestGroupActionTargets(t *testing.T) {
 	}
 }
 
-// webhook_url is deprecated in favour of webhooks; the message has to tell a
-// user what to write instead.
-func TestActionResource_Schema_WebhookURLDeprecated(t *testing.T) {
+func TestActionResource_Schema_NoDeprecatedTargets(t *testing.T) {
 	resp := &resource.SchemaResponse{}
 	(&actionResource{}).Schema(context.Background(), resource.SchemaRequest{}, resp)
 
-	message := resp.Schema.Attributes["webhook_url"].GetDeprecationMessage()
-	for _, want := range []string{"`webhooks`", "updated in place", "removed in v1.0.0"} {
-		if !strings.Contains(message, want) {
-			t.Errorf("expected the deprecation message to mention %q, got: %q", want, message)
-		}
-	}
 	for _, name := range []string{"webhooks", "slack_webhooks", "emails"} {
 		if got := resp.Schema.Attributes[name].GetDeprecationMessage(); got != "" {
 			t.Errorf("%s must not be deprecated, got: %q", name, got)

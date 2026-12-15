@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 // TestAccActionResource_basic tests minimal required configuration
@@ -118,7 +119,6 @@ func TestAccActionResource_targets(t *testing.T) {
 					resource.TestCheckTypeSetElemAttr(resourceName, "emails.*", "alerts@example.com"),
 					resource.TestCheckResourceAttr(resourceName, "slack_webhooks.#", "1"),
 					resource.TestCheckResourceAttr(resourceName, "webhooks.#", "2"),
-					resource.TestCheckNoResourceAttr(resourceName, "webhook_url"),
 					resource.TestCheckResourceAttrSet(resourceName, "number"),
 				),
 			},
@@ -146,36 +146,38 @@ func TestAccActionResource_targets(t *testing.T) {
 	})
 }
 
-// TestAccActionResource_webhookURLToWebhooks tests moving a config from the
-// deprecated webhook_url to webhooks without replacing the action. It is the
-// one acceptance test that still sets webhook_url.
-func TestAccActionResource_webhookURLToWebhooks(t *testing.T) {
+// TestAccActionResource_upgradeFromWebhookURL tests that a state written by
+// v0.14.2 with webhook_url moves the URL into webhooks, so a configuration
+// rewritten to webhooks plans no change and keeps the action.
+func TestAccActionResource_upgradeFromWebhookURL(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test")
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
 	resourceName := "kosli_action.test"
 	var number string
 
 	resource.Test(t, resource.TestCase{
-		PreCheck:                 func() { testAccPreCheck(t) },
-		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		PreCheck: func() { testAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
+				ExternalProviders: map[string]resource.ExternalProvider{
+					"kosli": {Source: "kosli-dev/kosli", VersionConstraint: "0.14.2"},
+				},
 				Config: testAccActionResourceConfigTargets(rName, envName, `
   webhook_url = "https://hooks.example.com/kosli-test"
 `),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(resourceName, "webhook_url", "https://hooks.example.com/kosli-test"),
-					resource.TestCheckNoResourceAttr(resourceName, "webhooks.#"),
-					resource.TestCheckResourceAttrWith(resourceName, "number", func(value string) error {
-						number = value
-						return nil
-					}),
-				),
+				Check: resource.TestCheckResourceAttrWith(resourceName, "number", func(value string) error {
+					number = value
+					return nil
+				}),
 			},
 			{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Config: testAccActionResourceConfigTargets(rName, envName, `
   webhooks = ["https://hooks.example.com/kosli-test"]
 `),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckNoResourceAttr(resourceName, "webhook_url"),
 					resource.TestCheckResourceAttr(resourceName, "webhooks.#", "1"),
@@ -191,8 +193,6 @@ func TestAccActionResource_webhookURLToWebhooks(t *testing.T) {
 	})
 }
 
-// TestAccActionResource_requiresTarget tests that an action without any target
-// is rejected at plan time.
 func TestAccActionResource_requiresTarget(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },

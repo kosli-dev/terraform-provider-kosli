@@ -86,9 +86,9 @@ An action notifies one or more targets. Set at least one of the target attribute
 | `slack_webhooks` | Slack incoming webhooks |
 | `emails` | Email addresses |
 
-### Moving from `webhook_url`
+### Upgrading from `webhook_url`
 
-`webhook_url`, which takes a single generic webhook, is deprecated and will be removed in v1.0.0. Terraform warns about a configuration that sets it. Replace it with `webhooks`:
+Releases before v1.0.0 also had `webhook_url`, which took a single generic webhook. v1.0.0 removes it, and Terraform rejects a configuration that still sets it. Replace it with `webhooks`:
 
 ```terraform
 # Before
@@ -98,11 +98,11 @@ webhook_url = "https://alerts.example.com/kosli"
 webhooks = ["https://alerts.example.com/kosli"]
 ```
 
-The next apply updates the action in place. `webhook_url` and `webhooks` cannot be set together.
+The provider moves a URL stored in `webhook_url` to `webhooks` when it first reads the state, so the rewritten configuration plans no change and the action is kept.
 
 Webhook URLs must use HTTPS and resolve to a public address. Kosli rejects a URL that points at an internal address.
 
--> **Note:** Importing an action stores the generic webhook URLs Kosli returns in `webhooks`, never in `webhook_url`. A configuration that still declares the URL in `webhook_url` shows a one-time in-place update on the next plan. So does any configuration when Kosli withholds the URLs, since the import then has none to store.
+-> **Note:** Importing an action stores the generic webhook URLs Kosli returns in `webhooks`. When Kosli withholds the URLs, the import has none to store, and the first plan shows a one-time in-place update.
 
 ~> **Note:** An action created from the Kosli Slack app is tied to a Slack channel subscription and cannot be imported. Manage it from Slack, or create a separate action with `slack_webhooks`.
 
@@ -119,7 +119,6 @@ Webhook URLs must use HTTPS and resolve to a public address. Kosli rejects a URL
 
 - `emails` (Set of String) Email addresses the notifications are sent to.
 - `slack_webhooks` (Set of String, Sensitive) Slack incoming webhook URLs the notifications are posted to. Must use HTTPS.
-- `webhook_url` (String, Sensitive, Deprecated) A single generic webhook URL to send notifications to. Use `webhooks` instead, which takes one or more URLs; the two cannot be set together.
 - `webhooks` (Set of String, Sensitive) Generic webhook URLs the notifications are POSTed to as JSON (payload version `1.0`). Must use HTTPS.
 
 ### Read-Only

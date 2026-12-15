@@ -74,9 +74,22 @@ func (wholeSecondTimestampValidator) ValidateString(_ context.Context, req valid
 }
 
 // unixTimestampStateUpgrader upgrades a state written before the named
-// attributes changed from unix-seconds numbers to RFC3339 strings. It rewrites
-// the raw state, so every other attribute passes through as stored.
+// attributes changed from unix-seconds numbers to RFC3339 strings.
 func unixTimestampStateUpgrader(attributes ...string) resource.StateUpgrader {
+	return rawStateUpgrader(unixTimestampsToRFC3339(attributes...))
+}
+
+// unixTimestampsToRFC3339 is upgradeUnixTimestamps as a rawStateUpgrader step.
+func unixTimestampsToRFC3339(attributes ...string) func([]byte) ([]byte, error) {
+	return func(stateJSON []byte) ([]byte, error) {
+		return upgradeUnixTimestamps(stateJSON, attributes)
+	}
+}
+
+// rawStateUpgrader upgrades a prior state by running its JSON through each
+// step in order. The steps rewrite the raw state, so every attribute they do
+// not touch passes through as stored.
+func rawStateUpgrader(steps ...func([]byte) ([]byte, error)) resource.StateUpgrader {
 	return resource.StateUpgrader{
 		StateUpgrader: func(_ context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
 			if req.RawState == nil || req.RawState.JSON == nil {
@@ -87,13 +100,17 @@ func unixTimestampStateUpgrader(attributes ...string) resource.StateUpgrader {
 				return
 			}
 
-			upgraded, err := upgradeUnixTimestamps(req.RawState.JSON, attributes)
-			if err != nil {
-				resp.Diagnostics.AddError(
-					"Unable to Upgrade Resource State",
-					fmt.Sprintf("Could not convert a timestamp in the prior state: %s. Remove the resource from the state and import it again.", err),
-				)
-				return
+			upgraded := req.RawState.JSON
+			for _, step := range steps {
+				var err error
+				upgraded, err = step(upgraded)
+				if err != nil {
+					resp.Diagnostics.AddError(
+						"Unable to Upgrade Resource State",
+						fmt.Sprintf("Could not upgrade the prior state: %s. Remove the resource from the state and import it again.", err),
+					)
+					return
+				}
 			}
 			resp.DynamicValue = &tfprotov6.DynamicValue{JSON: upgraded}
 		},

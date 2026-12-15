@@ -245,8 +245,11 @@ func TestActionResource_UpgradeStateFromV0(t *testing.T) {
 	if got, _ := number.Int64(); got != 2 {
 		t.Errorf("number = %d, want 2", got)
 	}
-	if !attrs["webhook_url"].IsNull() || !attrs["webhooks"].IsNull() {
-		t.Errorf("expected webhook_url and webhooks to stay null")
+	if _, ok := attrs["webhook_url"]; ok {
+		t.Errorf("expected webhook_url to be gone from the upgraded state")
+	}
+	if !attrs["webhooks"].IsNull() {
+		t.Errorf("expected webhooks to stay null")
 	}
 	var emails []tftypes.Value
 	if err := attrs["emails"].As(&emails); err != nil || len(emails) != 1 {
@@ -281,13 +284,4 @@ func TestPolicyResource_UpgradeStateFromV0_ZeroCreatedAt(t *testing.T) {
 		t.Errorf("expected created_at to be null, got %v", attrs["created_at"])
 	}
 	assertStringAttr(t, attrs, "name", "prod-policy")
-}
-
-// A current-version state must not go through the version 0 upgrader.
-func TestActionResource_CurrentStateIsNotUpgraded(t *testing.T) {
-	attrs := upgradeThroughProvider(t, "kosli_action", 1,
-		`{"created_by": "me", "emails": null, "environments": ["prod"], "last_modified_at": "2021-10-01T21:24:17Z", "name": "up1", "number": 2, "slack_webhooks": null, "triggers": ["ON_NON_COMPLIANT_ENV"], "webhook_url": "https://example.com/hook", "webhooks": null}`)
-
-	assertStringAttr(t, attrs, "last_modified_at", "2021-10-01T21:24:17Z")
-	assertStringAttr(t, attrs, "webhook_url", "https://example.com/hook")
 }
