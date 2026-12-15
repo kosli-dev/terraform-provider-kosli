@@ -336,8 +336,7 @@ func (r *serviceAccountAPIKeyResource) ImportState(ctx context.Context, req reso
 // It never sets the Key field, which is only available at creation time.
 func mapAPIKeyToState(key *client.ServiceAccountAPIKey, data *serviceAccountAPIKeyResourceModel) {
 	data.ID = types.StringValue(key.ID)
-	// description is a required argument (min 1 char), so it is always present.
-	data.Description = types.StringValue(key.Description)
+	data.Description = apiTextToState(data.Description, key.Description)
 	// Rendered canonically as RFC3339 UTC; timetypes' semantic equality keeps
 	// an offset-formatted configured value (e.g. +01:00) from drifting.
 	data.ExpiresAt = timestampToRFC3339State(key.ExpiresAt)

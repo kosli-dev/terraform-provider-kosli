@@ -365,7 +365,7 @@ func (r *logicalEnvironmentResource) ImportState(ctx context.Context, req resour
 // mapLogicalEnvToState maps an API Environment response to the logical environment resource model.
 func mapLogicalEnvToState(ctx context.Context, env *client.Environment, data *logicalEnvironmentResourceModel, diags *diag.Diagnostics) {
 	data.Type = types.StringValue(env.Type)
-	data.Description = logicalEnvDescription(env.Description)
+	data.Description = apiTextToState(data.Description, env.Description)
 	data.IncludedEnvironments = logicalEnvIncludedList(ctx, env.IncludedEnvironments, diags)
 	if diags.HasError() {
 		return

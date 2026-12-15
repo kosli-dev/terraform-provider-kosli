@@ -622,18 +622,8 @@ func mapRegoPolicyToModel(policy *client.RegoPolicy, data *regoPolicyResourceMod
 	if data.Identifier.IsNull() || data.Identifier.IsUnknown() || !strings.EqualFold(data.Identifier.ValueString(), policy.Identifier) {
 		data.Identifier = types.StringValue(policy.Identifier)
 	}
-	data.Name = types.StringValue(policy.Name)
-
-	// The API stores an empty description as none, so a configured "" is
-	// kept to match the plan.
-	switch {
-	case policy.Description != "":
-		data.Description = types.StringValue(policy.Description)
-	case !data.Description.IsNull() && !data.Description.IsUnknown() && data.Description.ValueString() == "":
-		data.Description = types.StringValue("")
-	default:
-		data.Description = types.StringNull()
-	}
+	data.Name = apiTextToState(data.Name, policy.Name)
+	data.Description = apiTextToState(data.Description, policy.Description)
 
 	data.CreatedAt = timestampToState(policy.CreatedAt)
 	data.CreatedBy = types.StringValue(policy.CreatedBy)

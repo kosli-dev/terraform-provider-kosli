@@ -139,6 +139,12 @@ Every method that calls the API starts by tagging the context so requests carry 
 - Data sources: `ctx = dataSourceOperation(ctx, d)`
 - List resources: `ctx = listResourceOperation(ctx, l)`
 
+### Values the API normalizes
+Kosli strips leading and trailing whitespace from every top-level string of a request body and normalizes it to Unicode NFC, so a `description` ending in a newline is stored without it. State must keep the configured spelling, or the apply fails with "Provider produced inconsistent result after apply".
+- Free-text attributes (`description`, a free-text `name`): map the API's value with `apiTextToState(data.X, apiValue)` (`internal/provider/api_text.go`), where `data` holds the plan or prior state. It also maps `""` to null
+- Values the API rewrites in ways the provider cannot reproduce (the link URLs of `kosli_control`): keep the planned value on create and update, and record the API's answer in private state so Read can tell the configured spelling from drift (`resource_control.go`)
+- Strings inside maps and lists (`tags`, `jq_rules`) are not trimmed by the API
+
 ### Error Handling
 - Client returns structured errors with HTTP status codes
 - Provider converts API errors to Terraform diagnostics
