@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.15.0 (December 15, 2026)
+
+BREAKING CHANGES:
+
+* data_source/kosli_action: `last_modified_at` is now an RFC3339 string in UTC with whole seconds instead of a unix-seconds number; expressions that use it as a number need updating [GH-350]
+* data_source/kosli_environment: `last_modified_at` and `last_reported_at` are now RFC3339 strings in UTC with whole seconds instead of unix-seconds numbers; expressions that use them as numbers need updating [GH-350]
+* data_source/kosli_logical_environment: `last_modified_at` is now an RFC3339 string in UTC with whole seconds instead of a unix-seconds number; expressions that use it as a number need updating [GH-350]
+* data_source/kosli_policy: `created_at` is now an RFC3339 string in UTC with whole seconds instead of a unix-seconds number; expressions that use it as a number need updating [GH-350]
+* resource/kosli_action: `last_modified_at` is now an RFC3339 string in UTC with whole seconds instead of a unix-seconds number; existing state is upgraded automatically without a re-import [GH-350]
+* resource/kosli_policy: `created_at` is now an RFC3339 string in UTC with whole seconds instead of a unix-seconds number; existing state is upgraded automatically without a re-import, and a policy whose creation time Kosli reports as null now reads as null instead of `0` [GH-350]
+
+IMPROVEMENTS:
+
+* provider: Added a resource identity to every resource, so import blocks can name a resource by identity on Terraform 1.12 and later; existing string import IDs keep working [GH-352]
+* resource/kosli_action: Deprecated `webhook_url` in favour of `webhooks`, to be removed in v1.0.0; Terraform now warns when it is set, and moving a URL to `webhooks` updates the action in place [GH-353]
+* resource/kosli_action: Importing an action with exactly one generic webhook now stores the URL in `webhooks` instead of the deprecated `webhook_url` [GH-353]
+* resource/kosli_rego_policy: Added a `timeouts` block with `create` and `update` to set how long to wait for Kosli to validate a published version, defaulting to 5 minutes [GH-351]
+
+BUG FIXES:
+
+* provider: Fixed "Provider produced inconsistent result after apply" when a `description` had leading or trailing whitespace that Kosli trims, on environments, logical environments, flows, policies, custom attestation types, service accounts, service account API keys and rego policies; the configured value is kept, the next plan is empty, and a change made in Kosli still shows as drift [GH-362]
+* resource/kosli_control: Fixed "Provider produced inconsistent result after apply" when Kosli trims whitespace from `name` or `description` or rewrites a link URL in a canonical form; the configured spelling is kept and a change made in Kosli still shows as drift [GH-360]
+* resource/kosli_rego_policy: Fixed "Provider produced inconsistent result after apply" when Kosli trims or normalises the `name` of a policy [GH-362]
+
 ## v0.14.2 (December 1, 2026)
 
 NOTES:
