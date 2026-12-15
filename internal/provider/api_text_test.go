@@ -13,9 +13,9 @@ func TestNormalizeAPIText(t *testing.T) {
 		"surrounding":           {" \t Production cluster. \r\n", "Production cluster."},
 		"inner whitespace kept": {"line one\n\n  line two", "line one\n\n  line two"},
 		"whitespace only":       {" \n ", ""},
-		"no-break space":        {" text ", "text"},
+		"no-break space":        {"\u00a0text\u2003", "text"},
 		"separator controls":    {"\x1ctext\x1f", "text"},
-		"decomposed to NFC":     {"café", "café"},
+		"decomposed to NFC":     {"cafe\u0301", "caf\u00e9"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := normalizeAPIText(tc.in); got != tc.want {
@@ -35,7 +35,7 @@ func TestAPITextToState(t *testing.T) {
 		"same":                   {types.StringValue("text"), "text", types.StringValue("text")},
 		"trailing newline":       {types.StringValue("text\n"), "text", types.StringValue("text\n")},
 		"leading whitespace":     {types.StringValue("  text"), "text", types.StringValue("  text")},
-		"not NFC":                {types.StringValue("café"), "café", types.StringValue("café")},
+		"not NFC":                {types.StringValue("cafe\u0301"), "caf\u00e9", types.StringValue("cafe\u0301")},
 		"configured empty":       {types.StringValue(""), "", types.StringValue("")},
 		"configured whitespace":  {types.StringValue(" "), "", types.StringValue(" ")},
 		"stored before trimming": {types.StringValue("text\n"), "text\n", types.StringValue("text\n")},

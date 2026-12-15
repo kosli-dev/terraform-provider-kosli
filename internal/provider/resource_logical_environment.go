@@ -373,15 +373,6 @@ func mapLogicalEnvToState(ctx context.Context, env *client.Environment, data *lo
 	data.Tags = logicalEnvTags(ctx, env.Tags, diags)
 }
 
-// logicalEnvDescription converts the API description string to types.String,
-// returning null when the description is empty to match Optional schema behaviour.
-func logicalEnvDescription(desc string) types.String {
-	if desc == "" {
-		return types.StringNull()
-	}
-	return types.StringValue(desc)
-}
-
 // logicalEnvIncludedList converts the API included_environments slice to types.List,
 // normalising nil to an empty slice so state never holds a null list.
 func logicalEnvIncludedList(ctx context.Context, envs []string, diags *diag.Diagnostics) types.List {
