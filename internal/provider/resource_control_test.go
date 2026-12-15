@@ -445,6 +445,7 @@ func TestControl_RefreshDetectsDrift(t *testing.T) {
 	changed := *control
 	changed.Name = "Renamed in Kosli"
 	changed.Description = "Rewritten in Kosli"
+	// The runbook link is removed in Kosli and another one added.
 	changed.Links = map[string]string{
 		"docs":  "https://example.com/docs",
 		"added": "https://example.com/added",

@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/kosli-dev/terraform-provider-kosli/pkg/client"
 )
 
@@ -452,6 +453,7 @@ func loadControlAPIValues(ctx context.Context, private privateStateReader, diags
 	}
 	var values controlAPIValues
 	if err := json.Unmarshal(raw, &values); err != nil {
+		tflog.Warn(ctx, "Ignoring unreadable kosli_control private state record", map[string]any{"error": err.Error()})
 		return nil
 	}
 	return &values
