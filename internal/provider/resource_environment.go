@@ -325,12 +325,7 @@ func mapEnvToState(ctx context.Context, env *client.Environment, data *environme
 	// Map API response to data source model
 	data.Name = types.StringValue(env.Name)
 	data.Type = types.StringValue(env.Type)
-	// Handle empty description as null to avoid inconsistency when not provided in config
-	if env.Description == "" {
-		data.Description = types.StringNull()
-	} else {
-		data.Description = types.StringValue(env.Description)
-	}
+	data.Description = apiTextToState(data.Description, env.Description)
 
 	// Normalize nil tags to empty map to prevent drift when tags = {} is set in config.
 	tags := env.Tags

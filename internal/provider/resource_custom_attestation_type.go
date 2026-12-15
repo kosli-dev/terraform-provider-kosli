@@ -128,11 +128,7 @@ func (data *customAttestationTypeResourceModel) toCreateRequest(ctx context.Cont
 // applyAPIResponse maps an API response onto the model. Empty values are stored
 // as null so that attributes absent from config don't show up as diffs.
 func (data *customAttestationTypeResourceModel) applyAPIResponse(ctx context.Context, attestationType *client.CustomAttestationType, diags *diag.Diagnostics) {
-	if attestationType.Description == "" {
-		data.Description = types.StringNull()
-	} else {
-		data.Description = types.StringValue(attestationType.Description)
-	}
+	data.Description = apiTextToState(data.Description, attestationType.Description)
 
 	if attestationType.Schema == "" || attestationType.Schema == "None" {
 		data.Schema = jsontypes.NewNormalizedNull()

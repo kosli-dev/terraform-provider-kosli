@@ -320,12 +320,7 @@ func (r *flowResource) ImportState(ctx context.Context, req resource.ImportState
 func mapFlowToModel(ctx context.Context, flow *client.Flow, data *flowResourceModel, diags *diag.Diagnostics) {
 	data.Name = types.StringValue(flow.Name)
 
-	// Handle empty description as null to avoid inconsistency when not provided in config
-	if flow.Description == "" {
-		data.Description = types.StringNull()
-	} else {
-		data.Description = types.StringValue(flow.Description)
-	}
+	data.Description = apiTextToState(data.Description, flow.Description)
 
 	// Handle empty template as null
 	if flow.Template == "" {

@@ -131,7 +131,7 @@ func (d *logicalEnvironmentDataSource) Read(ctx context.Context, req datasource.
 	// Map API response to data source model
 	data.Name = types.StringValue(env.Name)
 	data.Type = types.StringValue("logical")
-	data.Description = logicalEnvDescription(env.Description)
+	data.Description = apiTextToState(types.StringNull(), env.Description)
 	data.IncludedEnvironments = logicalEnvIncludedList(ctx, env.IncludedEnvironments, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return

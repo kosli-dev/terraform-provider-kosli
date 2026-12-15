@@ -284,11 +284,7 @@ func latestPolicyVersion(versions []client.PolicyVersion) (client.PolicyVersion,
 func mapPolicyToModel(policy *client.Policy, data *policyResourceModel) {
 	data.Name = types.StringValue(policy.Name)
 
-	if policy.Description == "" {
-		data.Description = types.StringNull()
-	} else {
-		data.Description = types.StringValue(policy.Description)
-	}
+	data.Description = apiTextToState(data.Description, policy.Description)
 
 	data.CreatedAt = timestampToState(policy.CreatedAt)
 

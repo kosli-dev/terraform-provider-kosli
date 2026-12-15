@@ -524,19 +524,8 @@ func keepConfiguredControlValues(ctx context.Context, control *client.Control, s
 // mapControlToState maps an API response into the resource model.
 func mapControlToState(ctx context.Context, control *client.Control, data *controlResourceModel, diags *diag.Diagnostics) {
 	data.Identifier = types.StringValue(control.Identifier)
-	data.Name = types.StringValue(control.Name)
-	// Map an empty API description to null so an unset attribute doesn't
-	// drift — but preserve a known empty string so an explicitly configured
-	// description = "" round-trips as-is instead of triggering a "Provider
-	// produced inconsistent result after apply" error.
-	switch {
-	case control.Description != "":
-		data.Description = types.StringValue(control.Description)
-	case !data.Description.IsNull() && !data.Description.IsUnknown() && data.Description.ValueString() == "":
-		data.Description = types.StringValue("")
-	default:
-		data.Description = types.StringNull()
-	}
+	data.Name = apiTextToState(data.Name, control.Name)
+	data.Description = apiTextToState(data.Description, control.Description)
 
 	// Same normalization for links: empty from the API maps to null unless an
 	// empty map was explicitly configured.
