@@ -284,3 +284,229 @@ func TestControlResource_Schema_VersionFieldsAreNotPinned(t *testing.T) {
 		}
 	}
 }
+
+// fakePrivateState stands in for the framework's private state, which cannot
+// be built outside the framework.
+type fakePrivateState map[string][]byte
+
+func (p fakePrivateState) GetKey(_ context.Context, key string) ([]byte, diag.Diagnostics) {
+	return p[key], nil
+}
+
+func (p fakePrivateState) SetKey(_ context.Context, key string, value []byte) diag.Diagnostics {
+	p[key] = value
+	return nil
+}
+
+func controlLinks(t *testing.T, links map[string]string) types.Map {
+	t.Helper()
+	value, diags := types.MapValueFrom(context.Background(), types.StringType, links)
+	if diags.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+	return value
+}
+
+// refreshControl runs the mapping steps of Read: prior is the state before the
+// refresh and private the resource's private state, which is updated in place.
+func refreshControl(t *testing.T, control *client.Control, prior controlResourceModel, private fakePrivateState) controlResourceModel {
+	t.Helper()
+	ctx := context.Background()
+	var diags diag.Diagnostics
+
+	data := prior
+	seen := loadControlAPIValues(ctx, private, &diags)
+	mapControlToState(ctx, control, &data, &diags)
+	keepConfiguredControlValues(ctx, control, seen, prior, &data, &diags)
+	storeControlAPIValues(ctx, private, control, &diags)
+	if diags.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+	return data
+}
+
+// applyControl runs the mapping steps of Create and Update: planned is the
+// plan and control the API's answer to it.
+func applyControl(t *testing.T, control *client.Control, planned controlResourceModel, private fakePrivateState) controlResourceModel {
+	t.Helper()
+	ctx := context.Background()
+	var diags diag.Diagnostics
+
+	data := planned
+	mapControlToState(ctx, control, &data, &diags)
+	keepPlannedControlValues(planned, &data)
+	storeControlAPIValues(ctx, private, control, &diags)
+	if diags.HasError() {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+	return data
+}
+
+// The configuration of issue #359 and the API's normalized answer to it.
+func normalizedControlFixture(t *testing.T) (controlResourceModel, *client.Control) {
+	t.Helper()
+	planned := controlResourceModel{
+		Identifier:  types.StringValue("CTRL-004"),
+		Name:        types.StringValue("  Trim Check "),
+		Description: types.StringValue("This text ends in a newline.\n"),
+		Links: controlLinks(t, map[string]string{
+			"docs":    "https://example.com/docs/",
+			"runbook": "https://Example.com/runbook",
+		}),
+	}
+	control := &client.Control{
+		Identifier:  "CTRL-004",
+		Name:        "Trim Check",
+		Description: "This text ends in a newline.",
+		Links: map[string]string{
+			"docs":    "https://example.com/docs",
+			"runbook": "https://example.com/runbook",
+		},
+		Version: 1,
+	}
+	return planned, control
+}
+
+func assertControlValues(t *testing.T, got, want controlResourceModel) {
+	t.Helper()
+	if !got.Name.Equal(want.Name) {
+		t.Errorf("name: got %s, want %s", got.Name, want.Name)
+	}
+	if !got.Description.Equal(want.Description) {
+		t.Errorf("description: got %s, want %s", got.Description, want.Description)
+	}
+	if !got.Links.Equal(want.Links) {
+		t.Errorf("links: got %s, want %s", got.Links, want.Links)
+	}
+}
+
+// TestControl_ApplyKeepsPlannedValues covers the "Provider produced
+// inconsistent result after apply" half of issue #359.
+func TestControl_ApplyKeepsPlannedValues(t *testing.T) {
+	planned, control := normalizedControlFixture(t)
+
+	state := applyControl(t, control, planned, fakePrivateState{})
+
+	assertControlValues(t, state, planned)
+	if state.Version.ValueInt64() != 1 {
+		t.Errorf("expected computed attributes from the API, got version %s", state.Version)
+	}
+}
+
+// TestControl_ApplyKeepsUnsetAndEmptyValues verifies null and empty planned
+// values survive an API answer of "" and no links.
+func TestControl_ApplyKeepsUnsetAndEmptyValues(t *testing.T) {
+	control := &client.Control{Identifier: "CTRL-004", Name: "Trim Check"}
+
+	for name, planned := range map[string]controlResourceModel{
+		"unset": {
+			Name:        types.StringValue("Trim Check"),
+			Description: types.StringNull(),
+			Links:       types.MapNull(types.StringType),
+		},
+		"empty": {
+			Name:        types.StringValue("Trim Check"),
+			Description: types.StringValue(""),
+			Links:       controlLinks(t, map[string]string{}),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			private := fakePrivateState{}
+			state := applyControl(t, control, planned, private)
+			assertControlValues(t, state, planned)
+
+			refreshed := refreshControl(t, control, state, private)
+			assertControlValues(t, refreshed, planned)
+		})
+	}
+}
+
+// TestControl_RefreshKeepsConfiguredSpelling covers the "next plan says No
+// changes" half of issue #359: a refresh must not replace the configured
+// spelling with the API's.
+func TestControl_RefreshKeepsConfiguredSpelling(t *testing.T) {
+	planned, control := normalizedControlFixture(t)
+	private := fakePrivateState{}
+	state := applyControl(t, control, planned, private)
+
+	for i := 0; i < 2; i++ {
+		state = refreshControl(t, control, state, private)
+		assertControlValues(t, state, planned)
+	}
+}
+
+// TestControl_RefreshDetectsDrift verifies a value changed in Kosli replaces
+// the configured one, and only that value.
+func TestControl_RefreshDetectsDrift(t *testing.T) {
+	planned, control := normalizedControlFixture(t)
+	private := fakePrivateState{}
+	state := applyControl(t, control, planned, private)
+
+	changed := *control
+	changed.Name = "Renamed in Kosli"
+	changed.Description = "Rewritten in Kosli"
+	// The runbook link is removed in Kosli and another one added.
+	changed.Links = map[string]string{
+		"docs":  "https://example.com/docs",
+		"added": "https://example.com/added",
+	}
+	state = refreshControl(t, &changed, state, private)
+
+	assertControlValues(t, state, controlResourceModel{
+		Name:        types.StringValue("Renamed in Kosli"),
+		Description: types.StringValue("Rewritten in Kosli"),
+		Links: controlLinks(t, map[string]string{
+			// Unchanged in Kosli, so the configured spelling stays.
+			"docs":  "https://example.com/docs/",
+			"added": "https://example.com/added",
+		}),
+	})
+
+	// A configured link changed in Kosli.
+	changed.Links = map[string]string{"docs": "https://example.com/elsewhere"}
+	state = refreshControl(t, &changed, state, private)
+	want := controlLinks(t, map[string]string{"docs": "https://example.com/elsewhere"})
+	if !state.Links.Equal(want) {
+		t.Errorf("links: got %s, want %s", state.Links, want)
+	}
+
+	// Cleared in Kosli.
+	changed.Description = ""
+	changed.Links = nil
+	state = refreshControl(t, &changed, state, private)
+	if !state.Description.IsNull() {
+		t.Errorf("expected a cleared description to read as null, got %s", state.Description)
+	}
+	if len(state.Links.Elements()) != 0 {
+		t.Errorf("expected cleared links to read as empty, got %s", state.Links)
+	}
+}
+
+// TestControl_RefreshWithoutRecord verifies a refresh with no private record
+// (after an import, or of state from an earlier provider version) takes the
+// API's values and starts the record.
+func TestControl_RefreshWithoutRecord(t *testing.T) {
+	_, control := normalizedControlFixture(t)
+	private := fakePrivateState{}
+
+	state := refreshControl(t, control, controlResourceModel{Identifier: types.StringValue("CTRL-004")}, private)
+
+	assertControlValues(t, state, controlResourceModel{
+		Name:        types.StringValue(control.Name),
+		Description: types.StringValue(control.Description),
+		Links:       controlLinks(t, control.Links),
+	})
+	if len(private[controlAPIValuesKey]) == 0 {
+		t.Error("expected the API values to be recorded in private state")
+	}
+}
+
+// TestLoadControlAPIValues_Unreadable verifies a record that does not decode
+// counts as no record.
+func TestLoadControlAPIValues_Unreadable(t *testing.T) {
+	var diags diag.Diagnostics
+	values := loadControlAPIValues(context.Background(), fakePrivateState{controlAPIValuesKey: []byte("not json")}, &diags)
+	if values != nil || diags.HasError() {
+		t.Errorf("expected no record and no diagnostics, got %v, %v", values, diags)
+	}
+}
