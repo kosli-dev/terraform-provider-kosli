@@ -3,7 +3,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Main Pipeline](https://github.com/kosli-dev/terraform-provider-kosli/actions/workflows/main.yaml/badge.svg)](https://github.com/kosli-dev/terraform-provider-kosli/actions/workflows/main.yaml)
 
-Manage [Kosli](https://kosli.com) resources using Terraform. This provider allows you to define and manage Kosli flows, environments, policies, controls, actions, custom attestation types and service accounts as Infrastructure-as-Code.
+Manage [Kosli](https://kosli.com) resources using Terraform. This provider allows you to define and manage Kosli resources as Infrastructure-as-Code. [Supported Resources](#supported-resources) lists what it manages.
 
 The Terraform provider enables you to automate the management of Kosli resources alongside your infrastructure.
 

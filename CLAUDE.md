@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-This is a Terraform provider for Kosli (https://kosli.com), built using the terraform-plugin-framework. It enables Infrastructure-as-Code management of Kosli resources: flows, environments, policies, controls, actions, custom attestation types and service accounts.
+This is a Terraform provider for Kosli (https://kosli.com), built using the terraform-plugin-framework. It enables Infrastructure-as-Code management of Kosli resources.
 
 **Provider Status:** Stable. Schema changes follow semantic versioning: a breaking change needs a major version and, where state is affected, a state upgrader.
 
@@ -89,36 +89,13 @@ The client supports:
 
 ### Resources and Data Sources
 
-**Resources:**
-- `kosli_action` - Manage actions that notify webhooks, Slack and email on environment compliance events
-- `kosli_control` - Manage controls
-- `kosli_custom_attestation_type` - Manage custom attestation types (JSON schema + jq rules)
-- `kosli_environment` - Manage physical environments (K8S, ECS, S3, docker, server, lambda, azure-apps, cloud-run)
-- `kosli_flow` - Manage flows and their templates
-- `kosli_logical_environment` - Manage logical environments that aggregate physical environments
-- `kosli_notification_config` - Manage where Kosli-raised notifications (e.g. `api_key_expiry`) are sent; one org-wide config per notification type
-- `kosli_policy` - Manage environment policies
-- `kosli_policy_attachment` - Attach a policy to an environment
-- `kosli_rego_policy` - Publish versioned Rego policy bundles and wait for Kosli to validate each version. Destroy archives the policy, and creating it again unarchives it
-- `kosli_repo_tags` - Manage the tags of a repo, keyed by its internal ID; Kosli records repos from attestations, so the repo itself is not managed
-- `kosli_service_account` - Manage service accounts
-- `kosli_service_account_api_key` - Manage a service account's API keys; the key value is returned only at creation
+The provider's `Resources`, `DataSources` and `ListResources` functions in `internal/provider/provider.go` register every resource, data source and list resource, and `docs/` is generated from them. Read those for the current list. What the code does not make obvious:
 
-**Data Sources:**
-- `kosli_action`, `kosli_control`, `kosli_flow`, `kosli_policy`, `kosli_service_account` - Reference the existing object of that type
-- `kosli_service_account_api_keys` - List a service account's active API keys (metadata only)
-- `kosli_custom_attestation_type` - Reference existing attestation types
-- `kosli_environment` - Reference existing physical environments
-- `kosli_logical_environment` - Reference existing logical environments
-- `kosli_notification_config` - Read a notification type's targets and delivery status
-- `kosli_rego_policy` - Read a rego policy and the files of its current version, or of any version by number
-- `kosli_repo` - Reference one repo by internal ID, or by name plus optional VCS provider
-- `kosli_repos` - List repos matching filters, returning their internal IDs
-
-**List Resources (`terraform query`, requires Terraform >= 1.14):**
-- `kosli_control` - Discover existing controls and generate import/config blocks (`internal/provider/list_resource_control.go`). List resources require the managed resource to implement `resource.ResourceWithIdentity`; `kosli_control` sets the pattern. Files follow `list_resource_<name>.go`, examples live in `examples/list-resources/<full name>/list-resource.tfquery.hcl`, templates in `templates/list-resources/`.
-
-**Note:** Logical environments can ONLY contain physical environments, not other logical environments. See ADR-004 for the validation strategy.
+- `kosli_rego_policy`: destroy archives the policy, and creating it again unarchives it
+- `kosli_repo_tags`: keyed by the repo's internal ID. Kosli records repos from attestations, so the repo itself is not managed
+- `kosli_service_account_api_key`: the key value is returned only at creation
+- Logical environments can ONLY contain physical environments, not other logical environments. See ADR-004 for the validation strategy
+- List resources (`terraform query`) need Terraform >= 1.14 and a managed resource that implements `resource.ResourceWithIdentity`; `kosli_control` sets the pattern (`internal/provider/list_resource_control.go`). Files follow `list_resource_<name>.go`, examples live in `examples/list-resources/<full name>/list-resource.tfquery.hcl`, templates in `templates/list-resources/`
 
 ## Key Patterns
 

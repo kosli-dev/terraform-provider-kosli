@@ -6,7 +6,7 @@ description: |-
 
 # Kosli Provider
 
-The Kosli provider allows you to manage Kosli resources as Infrastructure-as-Code using Terraform. Use it to define and manage flows, environments, policies, controls, actions, custom attestation types and service accounts.
+The Kosli provider allows you to manage Kosli resources as Infrastructure-as-Code using Terraform. The navigation lists every resource, data source and list resource it provides.
 
 ## Example Usage
 

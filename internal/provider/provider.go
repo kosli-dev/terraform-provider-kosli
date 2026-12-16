@@ -53,7 +53,7 @@ func (p *KosliProvider) Metadata(ctx context.Context, req provider.MetadataReque
 // Schema defines the provider-level schema for configuration data.
 func (p *KosliProvider) Schema(ctx context.Context, req provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manage Kosli resources using Terraform. The Kosli provider allows you to define and manage Kosli flows, environments, policies, controls, actions, custom attestation types and service accounts as Infrastructure-as-Code.",
+		Description: "Manage Kosli resources using Terraform. The Kosli provider allows you to define and manage Kosli resources as Infrastructure-as-Code.",
 		Attributes: map[string]schema.Attribute{
 			"api_token": schema.StringAttribute{
 				Description: "Kosli API token for authentication. Can also be set via KOSLI_API_TOKEN environment variable.",
