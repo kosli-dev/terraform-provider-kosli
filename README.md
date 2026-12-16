@@ -3,12 +3,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Main Pipeline](https://github.com/kosli-dev/terraform-provider-kosli/actions/workflows/main.yaml/badge.svg)](https://github.com/kosli-dev/terraform-provider-kosli/actions/workflows/main.yaml)
 
-> [!WARNING]
-> This is a provider under active development. Features might still change.
-> Be careful using this provider in production environments, and it's recommended to pin it to specific versions to avoid breaking changes.
-
-
-Manage [Kosli](https://kosli.com) resources using Terraform. This provider allows you to define and manage Kosli custom attestation types as Infrastructure-as-Code, enabling you to integrate proprietary tools, custom metrics, or specialized compliance requirements into your Kosli workflows.
+Manage [Kosli](https://kosli.com) resources using Terraform. This provider allows you to define and manage Kosli flows, environments, policies, controls, actions, custom attestation types and service accounts as Infrastructure-as-Code.
 
 The Terraform provider enables you to automate the management of Kosli resources alongside your infrastructure.
 
@@ -29,7 +24,7 @@ terraform {
   required_providers {
     kosli = {
       source  = "kosli-dev/kosli"
-      version = "~> 0.3"
+      version = "~> 1.0"
     }
   }
 }
@@ -228,8 +223,7 @@ make install      # Install locally for testing
 
 ### Getting Help
 
-- **Questions**: [GitHub Discussions](https://github.com/kosli-dev/terraform-provider-kosli/discussions)
-- **Bug reports**: [GitHub Issues](https://github.com/kosli-dev/terraform-provider-kosli/issues)
+- **Questions and bug reports**: [GitHub Issues](https://github.com/kosli-dev/terraform-provider-kosli/issues)
 - **Community**: [Kosli Community](https://www.kosli.com/community/)
 
 ## Roadmap
@@ -266,7 +260,7 @@ provider "kosli" {
 If Terraform state becomes out of sync with Kosli:
 
 ```bash
-terraform refresh
+terraform apply -refresh-only
 ```
 
 ## Support

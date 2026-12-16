@@ -4,16 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-This is a Terraform provider for Kosli (https://kosli.com), built using the terraform-plugin-framework. It enables Infrastructure-as-Code management of Kosli resources including custom attestation types and environments.
+This is a Terraform provider for Kosli (https://kosli.com), built using the terraform-plugin-framework. It enables Infrastructure-as-Code management of Kosli resources: flows, environments, policies, controls, actions, custom attestation types and service accounts.
 
-**Provider Status:** Early-stage under active development. APIs may change.
+**Provider Status:** Stable. Schema changes follow semantic versioning: a breaking change needs a major version and, where state is affected, a state upgrader.
 
 ## Essential Commands
 
 ### Build and Install
 ```bash
 make build              # Build the provider binary
-make install            # Install locally to ~/.terraform.d/plugins/
+make install            # Copy the binary to ~/.terraform.d/plugins/ (for local runs use a dev override, see Local Development)
 make clean              # Remove build artifacts
 ```
 
@@ -87,11 +87,17 @@ The client supports:
 - Custom User-Agent with provider version
 - First-party analytics headers (`X-Kosli-Client`, `X-Kosli-Operation`, `X-Kosli-Invocation-Id`, see `pkg/client/analytics.go`). They carry static type names and verbs only, never configuration values
 
-### Initial Resources
+### Resources and Data Sources
 
 **Resources:**
 - `kosli_action` - Manage actions that notify webhooks, Slack and email on environment compliance events
+- `kosli_control` - Manage controls
 - `kosli_custom_attestation_type` - Manage custom attestation types (JSON schema + jq rules)
+- `kosli_flow` - Manage flows and their templates
+- `kosli_policy` - Manage environment policies
+- `kosli_policy_attachment` - Attach a policy to an environment
+- `kosli_service_account` - Manage service accounts
+- `kosli_service_account_api_key` - Manage a service account's API keys; the key value is returned only at creation
 - `kosli_environment` - Manage physical environments (K8S, ECS, S3, docker, server, lambda, azure-apps, cloud-run)
 - `kosli_logical_environment` - Manage logical environments that aggregate physical environments
 - `kosli_notification_config` - Manage where Kosli-raised notifications (e.g. `api_key_expiry`) are sent; one org-wide config per notification type
@@ -99,6 +105,8 @@ The client supports:
 - `kosli_repo_tags` - Manage the tags of a repo, keyed by its internal ID; Kosli records repos from attestations, so the repo itself is not managed
 
 **Data Sources:**
+- `kosli_action`, `kosli_control`, `kosli_flow`, `kosli_policy`, `kosli_service_account` - Reference the existing object of that type
+- `kosli_service_account_api_keys` - List a service account's active API keys (metadata only)
 - `kosli_custom_attestation_type` - Reference existing attestation types
 - `kosli_environment` - Reference existing physical environments
 - `kosli_logical_environment` - Reference existing logical environments
@@ -185,7 +193,7 @@ Ensure examples include:
 
 ## CI/CD Pipeline
 
-The main pipeline (`.github/workflows/main.yml`) implements Kosli CD flows:
+The main pipeline (`.github/workflows/main.yaml`) implements Kosli CD flows:
 
 **Pipeline Stages:**
 1. Setup - Creates Kosli flow and begins trail
@@ -206,25 +214,27 @@ The main pipeline (`.github/workflows/main.yml`) implements Kosli CD flows:
 
 ### PR Quality Checks
 
-The PR quality workflow (`.github/workflows/pr-quality.yml`) runs automated checks on pull requests:
+Two workflows run automated checks on pull requests:
 
-**Two Jobs:**
-1. **Title Validation** - Enforces conventional commit format on PR titles
+1. **Title Validation** (`.github/workflows/pr.yaml`) - Enforces conventional commit format on PR titles
    - Runs on: opened, edited, reopened, synchronize
    - Validates format: `type(scope): description` (scope optional)
    - Requires lowercase first letter in description
    - Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
 
-2. **Claude Code Review** - Automated AI code review
-   - Runs on: opened, synchronize (new PRs and commits only)
+2. **Claude Code Review** (`.github/workflows/claude-review.yaml`) - Automated AI code review
+   - Runs on: opened, synchronize, reopened, ready_for_review; skips draft PRs
+   - One job reviews dependency-update PRs from bots (changelogs, upgrade risk), the other reviews every other PR
    - Authenticates to Anthropic via GitHub OIDC / Workload Identity Federation - no long-lived API key
    - Provides inline comments on code quality, bugs, security, performance
    - Posts feedback directly to PR with progress tracking
    - Permissions required: `contents: read`, `pull-requests: write`, `id-token: write` (for OIDC auth)
 
-The workflow reads `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, and `ANTHROPIC_SERVICE_ACCOUNT_ID` from organization-level Actions variables - no per-repo setup needed.
+`.github/workflows/claude-manual.yaml` runs Claude on a PR when a comment mentions `@claude`.
 
-The token exchange enforces a workflow-content guard: any PR that modifies `.github/workflows/pr-quality.yaml` will fail the federated auth until the change lands on `main`.
+The Claude workflows read `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, and `ANTHROPIC_SERVICE_ACCOUNT_ID` from organization-level Actions variables - no per-repo setup needed. Model IDs come from the org variables `CLAUDE_OPUS_MODEL` and `CLAUDE_SONNET_MODEL`, with defaults in the workflow.
+
+The token exchange enforces a workflow-content guard: any PR that modifies the workflow requesting the token (`.github/workflows/claude-review.yaml`) will fail the federated auth until the change lands on `main`.
 
 ### CodeQL Code Scanning
 
@@ -245,8 +255,8 @@ This is CodeQL **advanced** setup. Repository *Settings → Code security → Co
 Releases use GoReleaser (`.goreleaser.yml`) triggered by git tags:
 
 ```bash
-git tag -a v0.1.0 -m "Release v0.1.0"
-git push origin v0.1.0
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push origin v1.0.0
 ```
 
 **Automated steps:**
@@ -306,18 +316,18 @@ Review ADRs when making architectural changes.
 
 ### Testing with Local Provider
 
-After `make install`, use in Terraform configs:
+After `make build`, point Terraform at the binary with a dev override (`~/.terraformrc` or a file named by `TF_CLI_CONFIG_FILE`), leave `version` out of `required_providers`, and skip `terraform init`:
 
 ```hcl
-terraform {
-  required_providers {
-    kosli = {
-      source  = "kosli-dev/kosli"
-      version = "dev"
-    }
+provider_installation {
+  dev_overrides {
+    "kosli-dev/kosli" = "/absolute/path/to/terraform-provider-kosli"
   }
+  direct {}
 }
 ```
+
+`version = "dev"` is not a valid version constraint, so the directory `make install` fills cannot be selected from a configuration.
 
 ### Debugging
 ```bash
