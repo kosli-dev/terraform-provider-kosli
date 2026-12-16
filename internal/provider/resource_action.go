@@ -71,6 +71,7 @@ func (r *actionResource) IdentitySchema(ctx context.Context, req resource.Identi
 func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// Version 1 stores last_modified_at as an RFC3339 string, not a number.
+		// Version 2 has no webhook_url; its URL is in webhooks.
 		Version: 2,
 		MarkdownDescription: "Manages a Kosli action. Actions send notifications to webhooks, Slack and email when artifact or environment events occur in the monitored environments. " +
 			"At least one of `webhooks`, `slack_webhooks` or `emails` is required.\n\n" +
@@ -203,7 +204,9 @@ func moveWebhookURLToWebhooks(stateJSON []byte) ([]byte, error) {
 			return nil, fmt.Errorf("webhooks is %s, not a list of strings", stored)
 		}
 	}
-	if !slices.Contains(webhooks, webhookURL) {
+	// Matched as Read matches, so a spelling variant already in webhooks is
+	// not stored a second time.
+	if !slices.ContainsFunc(webhooks, func(stored string) bool { return notificationValuesEquivalent(stored, webhookURL) }) {
 		webhooks = append(webhooks, webhookURL)
 	}
 	encoded, err := json.Marshal(webhooks)
