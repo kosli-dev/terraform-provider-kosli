@@ -7,7 +7,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/kosli-dev/terraform-provider-kosli/pkg/client"
 )
 
@@ -508,5 +511,78 @@ func TestLoadControlAPIValues_Unreadable(t *testing.T) {
 	values := loadControlAPIValues(context.Background(), fakePrivateState{controlAPIValuesKey: []byte("not json")}, &diags)
 	if values != nil || diags.HasError() {
 		t.Errorf("expected no record and no diagnostics, got %v, %v", values, diags)
+	}
+}
+
+func TestMapControlToState_IdentifierSpelling(t *testing.T) {
+	tests := []struct {
+		name  string
+		prior types.String
+		api   string
+		want  string
+	}{
+		{"a spelling that differs only in case is kept", types.StringValue("sdlc-001"), "SDLC-001", "sdlc-001"},
+		{"the same spelling is kept", types.StringValue("SDLC-001"), "SDLC-001", "SDLC-001"},
+		{"no prior value takes the API's spelling", types.StringNull(), "SDLC-001", "SDLC-001"},
+		{"an unknown prior value takes the API's spelling", types.StringUnknown(), "SDLC-001", "SDLC-001"},
+		{"a different identifier takes the API's value", types.StringValue("sdlc-002"), "SDLC-001", "SDLC-001"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var diags diag.Diagnostics
+			data := controlResourceModel{Identifier: tt.prior}
+			mapControlToState(context.Background(), &client.Control{Identifier: tt.api, Name: "n"}, &data, &diags)
+			if diags.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", diags)
+			}
+			if got := data.Identifier.ValueString(); got != tt.want {
+				t.Errorf("identifier = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// A change of case addresses the same control in Kosli, so only a different
+// identifier may plan a replacement.
+func TestControlResource_Identifier_ReplacedOnlyForADifferentControl(t *testing.T) {
+	ctx := context.Background()
+	var schemaResp resource.SchemaResponse
+	NewControlResource().Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+	attr := schemaResp.Schema.Attributes["identifier"].(schema.StringAttribute)
+	if len(attr.PlanModifiers) != 1 {
+		t.Fatalf("expected one plan modifier on identifier, got %d", len(attr.PlanModifiers))
+	}
+	// The modifier acts only on an update, which it tells by a state and a
+	// plan that are both present.
+	objectType := schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object)
+	attrs := map[string]tftypes.Value{}
+	for name, attrType := range objectType.AttributeTypes {
+		attrs[name] = tftypes.NewValue(attrType, nil)
+	}
+	state := tfsdk.State{Schema: schemaResp.Schema, Raw: tftypes.NewValue(objectType, attrs)}
+
+	for _, tt := range []struct {
+		name, state, plan string
+		wantReplace       bool
+	}{
+		{"case only", "SDLC-001", "sdlc-001", false},
+		{"different control", "SDLC-001", "SDLC-002", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			resp := &planmodifier.StringResponse{PlanValue: types.StringValue(tt.plan)}
+			attr.PlanModifiers[0].PlanModifyString(ctx, planmodifier.StringRequest{
+				State:       state,
+				Plan:        tfsdk.Plan{Schema: schemaResp.Schema, Raw: state.Raw},
+				StateValue:  types.StringValue(tt.state),
+				PlanValue:   types.StringValue(tt.plan),
+				ConfigValue: types.StringValue(tt.plan),
+			}, resp)
+			if resp.Diagnostics.HasError() {
+				t.Fatalf("unexpected diagnostics: %v", resp.Diagnostics)
+			}
+			if resp.RequiresReplace != tt.wantReplace {
+				t.Errorf("RequiresReplace = %v, want %v", resp.RequiresReplace, tt.wantReplace)
+			}
+		})
 	}
 }

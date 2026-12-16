@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -62,8 +63,7 @@ type controlResourceIdentityModel struct {
 // Metadata returns the resource type name.
 func (r *controlResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_control"
-	// Kosli matches an identifier in any letter case and Read stores the
-	// spelling it answers with, so the identity can change on a refresh.
+	// A change of letter case in identifier is an update in place, so the identity can change.
 	resp.ResourceBehavior.MutableIdentity = true
 }
 
@@ -88,10 +88,16 @@ func (r *controlResource) Schema(ctx context.Context, req resource.SchemaRequest
 
 		Attributes: map[string]schema.Attribute{
 			"identifier": schema.StringAttribute{
-				MarkdownDescription: "Unique identifier of the control within the organization (e.g. `SDLC-001`). Must start with a letter or number and contain only letters, numbers, periods (`.`), hyphens (`-`), underscores (`_`), and tildes (`~`). Changing this will force recreation of the resource.",
+				MarkdownDescription: "Unique identifier of the control within the organization (e.g. `SDLC-001`). Must start with a letter or number and contain only letters, numbers, periods (`.`), hyphens (`-`), underscores (`_`), and tildes (`~`). Kosli compares identifiers without regard to case. Changing this to a different control will force recreation of the resource.",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.RequiresReplaceIf(
+						func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+							resp.RequiresReplace = !strings.EqualFold(req.StateValue.ValueString(), req.PlanValue.ValueString())
+						},
+						"A change of case only addresses the same control.",
+						"A change of case only addresses the same control.",
+					),
 				},
 				Validators: []validator.String{
 					// The regexp requires a leading character, so it also
@@ -526,7 +532,12 @@ func keepConfiguredControlValues(ctx context.Context, control *client.Control, s
 
 // mapControlToState maps an API response into the resource model.
 func mapControlToState(ctx context.Context, control *client.Control, data *controlResourceModel, diags *diag.Diagnostics) {
-	data.Identifier = types.StringValue(control.Identifier)
+	// The API returns the identifier as first created and compares it
+	// without regard to case, so a configured spelling that differs only in
+	// case is kept.
+	if data.Identifier.IsNull() || data.Identifier.IsUnknown() || !strings.EqualFold(data.Identifier.ValueString(), control.Identifier) {
+		data.Identifier = types.StringValue(control.Identifier)
+	}
 	data.Name = apiTextToState(data.Name, control.Name)
 	data.Description = apiTextToState(data.Description, control.Description)
 

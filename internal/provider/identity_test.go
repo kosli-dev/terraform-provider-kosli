@@ -493,9 +493,10 @@ func TestActionResource_Read_RenamedOutsideTerraform(t *testing.T) {
 }
 
 // Kosli finds a control by its identifier in any letter case and answers with
-// the stored spelling, so a refresh can change the identity. The read must
-// accept that, and the changed identifier then plans as a replacement.
-func TestControlResource_Read_IdentifierSpelledDifferentlyByKosli(t *testing.T) {
+// the spelling it was created with. A refresh keeps the configured spelling in
+// state and identity, so the control is neither replaced nor reported as a
+// changed identity.
+func TestControlResource_Read_KeepsConfiguredIdentifierSpelling(t *testing.T) {
 	ctx := context.Background()
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -563,8 +564,8 @@ func TestControlResource_Read_IdentifierSpelledDifferentlyByKosli(t *testing.T) 
 		t.Fatalf("failed to read the new identity: %v", err)
 	}
 	var identifier string
-	if err := identityAttrs["identifier"].As(&identifier); err != nil || identifier != "SDLC-001" {
-		t.Errorf("identity identifier = %q (%v), want SDLC-001", identifier, err)
+	if err := identityAttrs["identifier"].As(&identifier); err != nil || identifier != "sdlc-001" {
+		t.Errorf("identity identifier = %q (%v), want sdlc-001", identifier, err)
 	}
 
 	newState, err := resp.NewState.Unmarshal(stateType)
@@ -576,7 +577,7 @@ func TestControlResource_Read_IdentifierSpelledDifferentlyByKosli(t *testing.T) 
 		t.Fatalf("failed to read the new state: %v", err)
 	}
 	var stateIdentifier string
-	if err := stateAttrs["identifier"].As(&stateIdentifier); err != nil || stateIdentifier != "SDLC-001" {
-		t.Errorf("state identifier = %q (%v), want SDLC-001", stateIdentifier, err)
+	if err := stateAttrs["identifier"].As(&stateIdentifier); err != nil || stateIdentifier != "sdlc-001" {
+		t.Errorf("state identifier = %q (%v), want sdlc-001", stateIdentifier, err)
 	}
 }
