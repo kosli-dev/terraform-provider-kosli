@@ -3,7 +3,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Main Pipeline](https://github.com/kosli-dev/terraform-provider-kosli/actions/workflows/main.yaml/badge.svg)](https://github.com/kosli-dev/terraform-provider-kosli/actions/workflows/main.yaml)
 
-Manage [Kosli](https://kosli.com) resources using Terraform. This provider allows you to define and manage Kosli resources as Infrastructure-as-Code. [Supported Resources](#supported-resources) lists what it manages.
+Manage [Kosli](https://kosli.com) resources using Terraform. This provider allows you to define and manage Kosli resources as Infrastructure-as-Code. [Resources and Data Sources](#resources-and-data-sources) points to the full list.
 
 The Terraform provider enables you to automate the management of Kosli resources alongside your infrastructure.
 
@@ -61,44 +61,15 @@ Common use cases include:
 - Code quality checks (e.g., no failing tests)
 - Custom compliance criteria specific to your organization
 
-Full documentation is available on the [Terraform Registry](https://registry.terraform.io/providers/kosli-dev/kosli/latest/docs) and in the [docs/](docs/) directory.
-
 For more details on attestation types, see the [Kosli documentation](https://docs.kosli.com/client_reference/kosli_create_attestation-type/).
 
-## Supported Resources
+## Resources and Data Sources
 
-### Resources
-- `kosli_custom_attestation_type` - Create and manage custom attestation types
-- `kosli_environment` - Create and manage physical environments (K8S, ECS, S3, docker, server, lambda, azure-apps, cloud-run)
-- `kosli_flow` - Create and manage flows that represents a business or software process that requires change tracking. It allows you to monitor changes across all steps within a process or focus specifically on a subset of critical steps
-- `kosli_logical_environment` - Create and manage logical environments that aggregate physical environments
-- `kosli_action` - Create and manage actions that send webhook, Slack and email notifications when artifact or environment events occur in the monitored environments
-- `kosli_policy` - Create and manage policies, which define artifact compliance requirements (provenance, trail-compliance, attestations) that can be attached to environments
-- `kosli_policy_attachment` - Attach a policy to an environment (physical or logical)
-- `kosli_service_account` - Create and manage service accounts used to authenticate automation against the Kosli API
-- `kosli_service_account_api_key` - Mint and revoke API keys for a service account
-- `kosli_control` - Create and manage controls, org-level definitions of SDLC requirements evaluated from attestations and enforced through environment policies
-- `kosli_notification_config` - Set where Kosli sends notifications it raises itself, such as API key expiry warnings (email, Slack, or webhook targets)
-- `kosli_rego_policy` - Publish versioned Rego policy bundles that Kosli evaluates trails against, and wait for each version to be validated
-- `kosli_repo_tags` - Manage the tags of a repo that Kosli has recorded from attestations (authoritative: tags set outside Terraform are removed)
-
-### Data Sources
-- `kosli_custom_attestation_type` - Reference existing attestation types
-- `kosli_environment` - Reference existing physical environments
-- `kosli_flow` - Reference existing flows
-- `kosli_logical_environment` - Reference existing logical environments
-- `kosli_action` - Reference existing actions
-- `kosli_policy` - Reference existing policies
-- `kosli_service_account` - Reference existing service accounts
-- `kosli_service_account_api_keys` - List the API keys (metadata only) for a service account
-- `kosli_control` - Reference existing controls
-- `kosli_notification_config` - Read where a notification type is sent and when it was last delivered
-- `kosli_rego_policy` - Read a rego policy and the files of its current version, or of any version by number
-- `kosli_repo` - Reference one repo by its internal ID, or by name and optional VCS provider
-- `kosli_repos` - Find repos by name, namespace, VCS provider or tag and get their internal IDs for `kosli_repo_tags`
+The [Terraform Registry documentation](https://registry.terraform.io/providers/kosli-dev/kosli/latest/docs) lists every resource, data source and list resource, with its arguments and an example. The same pages are in [docs/](docs/), and [examples/](examples/) holds a configuration for each, plus end-to-end setups in [examples/complete/](examples/complete/).
 
 ### List Resources (`terraform query`, Terraform >= 1.14)
-- `kosli_control` - Discover existing (unmanaged) controls and generate `import`/config blocks for them
+
+`kosli_control` is also a list resource: it discovers existing (unmanaged) controls and generates `import` and config blocks for them.
 
 Place `list` blocks in a `.tfquery.hcl` file and run `terraform query`:
 
