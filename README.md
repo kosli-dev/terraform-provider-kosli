@@ -215,10 +215,9 @@ For comprehensive development information, see **[CONTRIBUTING.md](CONTRIBUTING.
 
 ```bash
 make help         # View all available commands
-make build        # Build the provider
+make build        # Build the provider; run it with a dev override (see CONTRIBUTING.md)
 make test         # Run unit tests with coverage
 make testacc      # Run acceptance tests
-make install      # Install locally for testing
 ```
 
 ### Getting Help

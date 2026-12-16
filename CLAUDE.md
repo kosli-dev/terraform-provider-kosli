@@ -93,16 +93,16 @@ The client supports:
 - `kosli_action` - Manage actions that notify webhooks, Slack and email on environment compliance events
 - `kosli_control` - Manage controls
 - `kosli_custom_attestation_type` - Manage custom attestation types (JSON schema + jq rules)
-- `kosli_flow` - Manage flows and their templates
-- `kosli_policy` - Manage environment policies
-- `kosli_policy_attachment` - Attach a policy to an environment
-- `kosli_service_account` - Manage service accounts
-- `kosli_service_account_api_key` - Manage a service account's API keys; the key value is returned only at creation
 - `kosli_environment` - Manage physical environments (K8S, ECS, S3, docker, server, lambda, azure-apps, cloud-run)
+- `kosli_flow` - Manage flows and their templates
 - `kosli_logical_environment` - Manage logical environments that aggregate physical environments
 - `kosli_notification_config` - Manage where Kosli-raised notifications (e.g. `api_key_expiry`) are sent; one org-wide config per notification type
+- `kosli_policy` - Manage environment policies
+- `kosli_policy_attachment` - Attach a policy to an environment
 - `kosli_rego_policy` - Publish versioned Rego policy bundles and wait for Kosli to validate each version. Destroy archives the policy, and creating it again unarchives it
 - `kosli_repo_tags` - Manage the tags of a repo, keyed by its internal ID; Kosli records repos from attestations, so the repo itself is not managed
+- `kosli_service_account` - Manage service accounts
+- `kosli_service_account_api_key` - Manage a service account's API keys; the key value is returned only at creation
 
 **Data Sources:**
 - `kosli_action`, `kosli_control`, `kosli_flow`, `kosli_policy`, `kosli_service_account` - Reference the existing object of that type
@@ -234,7 +234,7 @@ Two workflows run automated checks on pull requests:
 
 The Claude workflows read `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, and `ANTHROPIC_SERVICE_ACCOUNT_ID` from organization-level Actions variables - no per-repo setup needed. Model IDs come from the org variables `CLAUDE_OPUS_MODEL` and `CLAUDE_SONNET_MODEL`, with defaults in the workflow.
 
-The token exchange enforces a workflow-content guard: any PR that modifies the workflow requesting the token (`.github/workflows/claude-review.yaml`) will fail the federated auth until the change lands on `main`.
+The token exchange enforces a workflow-content guard: any PR that modifies a workflow requesting the token will fail the federated auth until the change lands on `main`.
 
 ### CodeQL Code Scanning
 
