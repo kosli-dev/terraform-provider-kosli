@@ -193,6 +193,8 @@ func TestAccActionResource_upgradeFromWebhookURL(t *testing.T) {
 	})
 }
 
+// TestAccActionResource_requiresTarget tests that an action without any target
+// is rejected at plan time.
 func TestAccActionResource_requiresTarget(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },

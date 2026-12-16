@@ -32,6 +32,11 @@ func TestMoveWebhookURLToWebhooks(t *testing.T) {
 			want:  `{"webhooks":["https://example.com/a"]}`,
 		},
 		{
+			name:  "a URL that differs from a stored webhook only in spelling is not stored twice",
+			state: `{"webhook_url":"https://Example.com/a/","webhooks":["https://example.com/a"]}`,
+			want:  `{"webhooks":["https://example.com/a"]}`,
+		},
+		{
 			name:  "a URL moves when the state has no webhooks attribute",
 			state: `{"webhook_url":"https://example.com/hook"}`,
 			want:  `{"webhooks":["https://example.com/hook"]}`,
