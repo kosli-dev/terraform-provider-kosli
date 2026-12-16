@@ -170,62 +170,25 @@ Ensure examples include:
 
 ## CI/CD Pipeline
 
-The main pipeline (`.github/workflows/main.yaml`) implements Kosli CD flows:
+The workflows in `.github/workflows/` say what runs and when: `main.yaml` (push to `main`), `ci.yaml` and `pr.yaml` (pull requests), `codeql.yaml`, `claude-review.yaml`, `claude-manual.yaml`, `release.yaml` and `changelog.yaml`. Read them for stages and triggers. What they do not make obvious:
 
-**Pipeline Stages:**
-1. Setup - Creates Kosli flow and begins trail
-2. Attest PR - Records PR approval
-3. Test - Runs unit tests, acceptance tests, linting (tests attested to Kosli as JUnit)
-4. Security Scan - Trivy filesystem scan (vuln, secret, misconfig; HIGH/CRITICAL), attested to Kosli as `trivy-scan`, and SARIF uploaded to code scanning (category `trivy`, the baseline for PR checks). Runs in parallel with Test. Findings make the attestation non-compliant and then fail the job, so the run goes red, but Build does not depend on it
-5. Build - Builds binary, generates SBOM, attests artifacts
-6. Validate Examples - Tests all Terraform examples
-
-**Kosli Integration:**
-- Artifacts attested: binary, SBOM, JUnit test results (unit + acceptance), Trivy scan, CodeQL scan, PR approval
-- JUnit reports come from gotestsum, pinned as a Go `tool` in the separate `tools/go.mod` module (run with `go tool -modfile=tools/go.mod`), so dev tooling stays out of the provider's `go.mod`
-- Trivy is installed with `aquasecurity/setup-trivy` pinned by commit SHA plus an explicit `TRIVY_VERSION` (the aquasecurity action tags were hijacked in March 2026, so never reference them by tag)
-- The PR workflow (`ci.yaml`) runs the same Trivy scan without attesting and uploads SARIF to GitHub code scanning (category `trivy`)
-- **PR gating:** the GitHub "Trivy" and "CodeQL" code scanning check runs fail when a PR introduces new High+ alerts compared with `main`. They block merges only when marked as required in branch protection
-- Flow template: `kosli/template.yml`
-- All attestations linked to git commit SHA
-
-### PR Quality Checks
-
-Two workflows run automated checks on pull requests:
-
-1. **Title Validation** (`.github/workflows/pr.yaml`) - Enforces conventional commit format on PR titles
-   - Runs on: opened, edited, reopened, synchronize
-   - Validates format: `type(scope): description` (scope optional)
-   - Requires lowercase first letter in description
-   - Allowed types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
-
-2. **Claude Code Review** (`.github/workflows/claude-review.yaml`) - Automated AI code review
-   - Runs on: opened, synchronize, reopened, ready_for_review; skips draft PRs
-   - One job reviews dependency-update PRs from bots (changelogs, upgrade risk), the other reviews every other PR
-   - Authenticates to Anthropic via GitHub OIDC / Workload Identity Federation - no long-lived API key
-   - Provides inline comments on code quality, bugs, security, performance
-   - Posts feedback directly to PR with progress tracking
-   - Permissions required: `contents: read`, `pull-requests: write`, `id-token: write` (for OIDC auth)
-
-`.github/workflows/claude-manual.yaml` runs Claude on a PR when a comment mentions `@claude`.
-
-The Claude workflows read `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, and `ANTHROPIC_SERVICE_ACCOUNT_ID` from organization-level Actions variables - no per-repo setup needed. Model IDs come from the org variables `CLAUDE_OPUS_MODEL` and `CLAUDE_SONNET_MODEL`, with defaults in the workflow.
-
-The token exchange enforces a workflow-content guard: any PR that modifies a workflow requesting the token will fail the federated auth until the change lands on `main`.
+- **Kosli trail:** `main.yaml` attests the binary, SBOM, JUnit results, Trivy scan, CodeQL scan and PR approval to a trail named by the commit SHA, against the flow template `kosli/template.yml`. The release gate asserts that trail, so a commit on `main` without a Main Pipeline run cannot be released
+- **Security Scan does not gate Build:** Trivy findings make the `trivy-scan` attestation non-compliant and then fail the job, so the run goes red, but Build does not depend on it
+- **Trivy is pinned by commit SHA** (`aquasecurity/setup-trivy`) plus an explicit `TRIVY_VERSION`. The aquasecurity action tags were hijacked in March 2026, so never reference them by tag
+- **gotestsum** produces the JUnit reports. It is pinned as a Go `tool` in the separate `tools/go.mod` module (run with `go tool -modfile=tools/go.mod`), so dev tooling stays out of the provider's `go.mod`
+- **Code scanning checks:** the GitHub "Trivy" and "CodeQL" check runs fail when a PR introduces new High+ alerts compared with `main`. They block merges only when marked as required in branch protection
+- **PR titles** must be conventional commits, `type(scope): description` with an optional scope and a lowercase first letter in the description. `pr.yaml` lists the allowed types
+- **Claude review** skips draft PRs. The Claude workflows authenticate through GitHub OIDC (Workload Identity Federation) and read `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID`, `CLAUDE_OPUS_MODEL` and `CLAUDE_SONNET_MODEL` from organization-level Actions variables (the model IDs have defaults in the workflow), so no per-repo setup is needed
+- **Workflow-content guard:** any PR that modifies a workflow requesting the token will fail the federated auth until the change lands on `main`
 
 ### CodeQL Code Scanning
 
-`.github/workflows/codeql.yaml` runs GitHub's CodeQL analysis on the repository:
-
-- **Languages scanned:** `go` (the provider and API client, `build-mode: autobuild`) and `actions` (the workflow files themselves, `build-mode: none`)
-- **Query suite:** `security-extended` — broader than the default suite. If it produces a large batch of low-value alerts, add `.github/codeql/codeql-config.yml` with query filters rather than dropping back to the default pack.
-- **Triggers:** push to `main` (the baseline that makes PR alerts diff-scoped; each commit gets its own concurrency group so none is skipped), `pull_request` against `main`, and a weekly schedule (Thursdays 18:16 UTC)
-- **Where alerts surface:** the repository **Security → Code scanning** tab, and as inline annotations on pull requests
-- `fail-fast: false` on the matrix, so a Go extraction failure does not hide the `actions` results
-- **Kosli attestation:** on push to `main`, an `attest` job records `codeql-scan` on the commit's trail (SARIF attached). It is compliant when GitHub shows no open high/critical CodeQL alerts on `main` at attestation time (the latest processed analysis on `main`, not strictly that commit's), so dismissing a false positive in the Security tab clears it. After attesting, the job fails if any such alerts are open, so the run goes red. It waits up to 5 minutes for the Main Pipeline to create the trail
-- **gosec** (in `.golangci.yml`) complements CodeQL as a fast Go SAST check in the lint step; test files are excluded
-
-This is CodeQL **advanced** setup. Repository *Settings → Code security → Code scanning* must have CodeQL default setup disabled or the workflow errors on every run.
+- **Advanced setup:** repository *Settings → Code security → Code scanning* must have CodeQL default setup disabled, or `codeql.yaml` errors on every run
+- **Query suite:** `security-extended`. If it produces a large batch of low-value alerts, add `.github/codeql/codeql-config.yml` with query filters rather than dropping back to the default pack
+- **Push to `main` is the baseline** that makes PR alerts diff-scoped, so each commit gets its own concurrency group and none is skipped
+- **`fail-fast: false`** on the matrix, so a Go extraction failure does not hide the `actions` results
+- **Kosli attestation:** on push to `main`, the `attest` job records `codeql-scan` on the commit's trail. It is compliant when GitHub shows no open high/critical CodeQL alerts on `main` at attestation time (the latest processed analysis on `main`, not strictly that commit's), so dismissing a false positive in the Security tab clears it. After attesting, the job fails if any such alerts are open. It waits up to 5 minutes for the Main Pipeline to create the trail
+- **gosec** (in `.golangci.yml`) is the fast Go SAST check in the lint step; test files are excluded
 
 ## Release Process
 
