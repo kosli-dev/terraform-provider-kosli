@@ -206,7 +206,10 @@ func moveWebhookURLToWebhooks(stateJSON []byte) ([]byte, error) {
 	}
 	// Matched as Read matches, so a spelling variant already in webhooks is
 	// not stored a second time.
-	if !slices.ContainsFunc(webhooks, func(stored string) bool { return notificationValuesEquivalent(stored, webhookURL) }) {
+	alreadyStored := slices.ContainsFunc(webhooks, func(stored string) bool {
+		return notificationValuesEquivalent(stored, webhookURL)
+	})
+	if !alreadyStored {
 		webhooks = append(webhooks, webhookURL)
 	}
 	encoded, err := json.Marshal(webhooks)
