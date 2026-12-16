@@ -437,7 +437,6 @@ func TestActionResource_Read_RenamedOutsideTerraform(t *testing.T) {
 		"emails":           tftypes.NewValue(stringSet, []tftypes.Value{tftypes.NewValue(tftypes.String, "a@example.com")}),
 		"slack_webhooks":   tftypes.NewValue(stringSet, nil),
 		"webhooks":         tftypes.NewValue(stringSet, nil),
-		"webhook_url":      tftypes.NewValue(tftypes.String, nil),
 		"created_by":       tftypes.NewValue(tftypes.String, "me"),
 		"last_modified_at": tftypes.NewValue(tftypes.String, "2021-10-01T21:24:17Z"),
 	}))

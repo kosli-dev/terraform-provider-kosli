@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -41,7 +43,6 @@ type actionResourceModel struct {
 	Name           types.String `tfsdk:"name"`
 	Environments   types.List   `tfsdk:"environments"`
 	Triggers       types.List   `tfsdk:"triggers"`
-	WebhookURL     types.String `tfsdk:"webhook_url"`
 	Emails         types.Set    `tfsdk:"emails"`
 	SlackWebhooks  types.Set    `tfsdk:"slack_webhooks"`
 	Webhooks       types.Set    `tfsdk:"webhooks"`
@@ -70,7 +71,7 @@ func (r *actionResource) IdentitySchema(ctx context.Context, req resource.Identi
 func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// Version 1 stores last_modified_at as an RFC3339 string, not a number.
-		Version: 1,
+		Version: 2,
 		MarkdownDescription: "Manages a Kosli action. Actions send notifications to webhooks, Slack and email when artifact or environment events occur in the monitored environments. " +
 			"At least one of `webhooks`, `slack_webhooks` or `emails` is required.\n\n" +
 			"~> **Note:** Actions are identified internally by a server-assigned `number`. The `name` is used during import to look up the number.",
@@ -98,13 +99,6 @@ func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest,
 					"`ON_ALLOWED_ARTIFACT`, `ON_COMPLIANT_ENV`, `ON_NON_COMPLIANT_ENV`. " +
 					"See the Triggers section of the `kosli_action` documentation for what each one fires on.",
 				Required: true,
-			},
-			"webhook_url": schema.StringAttribute{
-				MarkdownDescription: "A single generic webhook URL to send notifications to. " +
-					"Use `webhooks` instead, which takes one or more URLs; the two cannot be set together.",
-				DeprecationMessage: actionWebhookURLDeprecation,
-				Optional:           true,
-				Sensitive:          true,
 			},
 			"emails": schema.SetAttribute{
 				ElementType:         types.StringType,
@@ -164,35 +158,61 @@ func (r *actionResource) Schema(ctx context.Context, req resource.SchemaRequest,
 	}
 }
 
-// actionWebhookURLDeprecation is the warning Terraform shows for a
-// configuration that sets webhook_url.
-const actionWebhookURLDeprecation = "Use `webhooks`, which takes one or more URLs: replace `webhook_url = \"https://...\"` " +
-	"with `webhooks = [\"https://...\"]`. The action is updated in place. `webhook_url` will be removed in v1.0.0."
-
 // ConfigValidators requires at least one target, since the API rejects an
-// action without one, and keeps webhook_url and webhooks apart so each webhook
-// target maps back to exactly one attribute.
+// action without one.
 func (r *actionResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
 		resourcevalidator.AtLeastOneOf(
-			path.MatchRoot("webhook_url"),
 			path.MatchRoot("webhooks"),
 			path.MatchRoot("slack_webhooks"),
 			path.MatchRoot("emails"),
 		),
-		resourcevalidator.Conflicting(
-			path.MatchRoot("webhook_url"),
-			path.MatchRoot("webhooks"),
-		),
 	}
 }
 
-// UpgradeState converts last_modified_at in a version 0 state from a unix
-// timestamp to RFC3339.
+// UpgradeState brings an older state to the current schema. Version 0 stored
+// last_modified_at as a unix timestamp, and versions 0 and 1 had webhook_url.
 func (r *actionResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
 	return map[int64]resource.StateUpgrader{
-		0: unixTimestampStateUpgrader("last_modified_at"),
+		0: rawStateUpgrader(unixTimestampsToRFC3339("last_modified_at"), moveWebhookURLToWebhooks),
+		1: rawStateUpgrader(moveWebhookURLToWebhooks),
 	}
+}
+
+// moveWebhookURLToWebhooks returns stateJSON without the webhook_url attribute
+// that schema versions 0 and 1 had, with its URL added to webhooks.
+func moveWebhookURLToWebhooks(stateJSON []byte) ([]byte, error) {
+	var state map[string]json.RawMessage
+	if err := json.Unmarshal(stateJSON, &state); err != nil {
+		return nil, fmt.Errorf("the prior state is not a JSON object: %w", err)
+	}
+
+	raw, ok := state["webhook_url"]
+	delete(state, "webhook_url")
+	if !ok || string(raw) == "null" {
+		return json.Marshal(state)
+	}
+
+	var webhookURL string
+	if err := json.Unmarshal(raw, &webhookURL); err != nil {
+		return nil, fmt.Errorf("webhook_url is %s, not a string", raw)
+	}
+	var webhooks []string
+	if stored, ok := state["webhooks"]; ok {
+		if err := json.Unmarshal(stored, &webhooks); err != nil {
+			return nil, fmt.Errorf("webhooks is %s, not a list of strings", stored)
+		}
+	}
+	if !slices.Contains(webhooks, webhookURL) {
+		webhooks = append(webhooks, webhookURL)
+	}
+	encoded, err := json.Marshal(webhooks)
+	if err != nil {
+		return nil, err
+	}
+	state["webhooks"] = encoded
+
+	return json.Marshal(state)
 }
 
 // Configure adds the provider configured client to the resource.
@@ -444,9 +464,6 @@ func actionTargetsFromModel(ctx context.Context, data *actionResourceModel) ([]c
 	if diags.HasError() {
 		return nil, diags
 	}
-	if !data.WebhookURL.IsNull() && !data.WebhookURL.IsUnknown() {
-		webhooks = append([]string{data.WebhookURL.ValueString()}, webhooks...)
-	}
 
 	targets := []client.ActionTarget{}
 	if len(emails) > 0 {
@@ -558,11 +575,6 @@ func groupActionTargets(targets []client.ActionTarget) actionTargetValues {
 // model's spelling is kept, because the API normalizes the URLs and addresses
 // it stores.
 //
-// A WEBHOOK target goes to the deprecated webhook_url only when the model
-// already uses that attribute. Every other webhook goes to webhooks, an
-// imported action's included, so a target added outside Terraform shows up as
-// a diff.
-//
 // When the API withholds a URL, the attributes for that target type keep the
 // model's values: the returned list cannot be told apart from a changed one,
 // and writing it would drop URLs the configuration still declares.
@@ -578,27 +590,6 @@ func mapActionTargetsToModel(ctx context.Context, targets []client.ActionTarget,
 	}
 
 	values := groupActionTargets(targets)
-	webhooks := values.Webhooks
-
-	usesWebhookURL := !data.WebhookURL.IsNull() && !data.WebhookURL.IsUnknown()
-
-	switch {
-	case values.WebhooksWithheld:
-	case usesWebhookURL && len(webhooks) > 0:
-		// With no match the configured URL was changed outside Terraform, and
-		// the first webhook stands in for it so the plan shows the difference.
-		index := 0
-		for i, webhook := range webhooks {
-			if notificationValuesEquivalent(webhook, data.WebhookURL.ValueString()) {
-				index = i
-				break
-			}
-		}
-		if !notificationValuesEquivalent(webhooks[index], data.WebhookURL.ValueString()) {
-			data.WebhookURL = types.StringValue(webhooks[index])
-		}
-		webhooks = append(webhooks[:index:index], webhooks[index+1:]...)
-	}
 
 	var d diag.Diagnostics
 	data.Emails, d = stringSetOrNull(ctx, preferPriorSpelling(values.Emails, priorEmails))
@@ -608,7 +599,7 @@ func mapActionTargetsToModel(ctx context.Context, targets []client.ActionTarget,
 		diags.Append(d...)
 	}
 	if !values.WebhooksWithheld {
-		data.Webhooks, d = stringSetOrNull(ctx, preferPriorSpelling(webhooks, priorWebhooks))
+		data.Webhooks, d = stringSetOrNull(ctx, preferPriorSpelling(values.Webhooks, priorWebhooks))
 		diags.Append(d...)
 	}
 
