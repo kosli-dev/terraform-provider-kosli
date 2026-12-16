@@ -63,8 +63,7 @@ make lint  # if golangci-lint is installed
 # 5. Build the provider
 make build
 
-# 6. Install locally for testing
-make install
+# 6. Try it with Terraform (see "Local Development")
 ```
 
 ## Building the Provider
@@ -183,26 +182,26 @@ brew install golangci-lint
 
 ## Local Development
 
-### Install Provider Locally
-
-Install the provider to your local Terraform plugins directory for testing:
-
-```bash
-make install
-```
-
-This installs to: `~/.terraform.d/plugins/registry.terraform.io/kosli-dev/kosli/0.1.0/{OS_ARCH}/`
-
 ### Using the Local Provider
 
-After installing locally, create a Terraform configuration:
+Point Terraform at the binary `make build` produces with a development override. Put this in `~/.terraformrc`, or in any file named by `TF_CLI_CONFIG_FILE`:
+
+```hcl
+provider_installation {
+  dev_overrides {
+    "kosli-dev/kosli" = "/absolute/path/to/terraform-provider-kosli"
+  }
+  direct {}
+}
+```
+
+The path is the directory that holds the built binary, which is the repository root. Then create a Terraform configuration without a `version` constraint:
 
 ```hcl
 terraform {
   required_providers {
     kosli = {
-      source  = "kosli-dev/kosli"
-      version = "0.1.0"
+      source = "kosli-dev/kosli"
     }
   }
 }
@@ -227,13 +226,14 @@ resource "kosli_custom_attestation_type" "test" {
 }
 ```
 
-**Initialize and test:**
+**Plan and apply, skipping `terraform init`:**
 
 ```bash
-terraform init
 terraform plan
 terraform apply
 ```
+
+With a development override Terraform uses the local binary directly, and `terraform init` would only download the last released provider. Terraform prints a warning that the override is in effect. Rebuild with `make build` after each change; no reinstall is needed.
 
 ### Debugging
 
@@ -285,7 +285,7 @@ test: add coverage for error handling
    - Implement the feature or fix
    - Ensure all tests pass: `make test`
    - Run linters: `make fmt && make vet && make lint`
-   - Test locally: `make install` and validate with Terraform
+   - Test locally: `make build` and run Terraform with a development override
 
 4. **Commit your changes** using conventional commit format:
    ```bash
@@ -383,17 +383,17 @@ Built binaries will be in the `dist/` directory.
 
 ### Release Workflow
 
-Releases are fully automated via GitHub Actions using the workflow at `.github/workflows/release.yml`.
+Releases are fully automated via GitHub Actions using the workflow at `.github/workflows/release.yaml`.
 
 #### Creating a Release
 
-1. **Update CHANGELOG.md** with release notes for the version
-2. **Create and push a version tag**:
+1. **Create and push a version tag** on a commit of `main` whose Main Pipeline run has passed:
    ```bash
-   git tag -a v0.1.0 -m "Release v0.1.0"
-   git push origin v0.1.0
+   git tag -a v1.0.0 -m "Release v1.0.0"
+   git push origin v1.0.0
    ```
-3. **GitHub Actions workflow automatically**:
+2. **GitHub Actions workflow automatically**:
+   - Asserts the Kosli attestations of the tagged commit before building
    - Checks out code with full git history
    - Sets up Go using the version from `go.mod`
    - Imports GPG key for signing
@@ -402,11 +402,13 @@ Releases are fully automated via GitHub Actions using the workflow at `.github/w
    - Creates GitHub Release with changelog
    - Publishes binaries and checksums
 
-4. **Release artifacts** are published to GitHub Releases with:
+3. **Release artifacts** are published to GitHub Releases with:
    - Multi-platform binaries (macOS, Linux, Windows)
    - SHA256 checksums
    - GPG signatures
    - Auto-generated changelog
+
+4. **`CHANGELOG.md`** is not edited by hand. After the release, the `changelog.yaml` workflow generates the entry and opens a pull request against `main`.
 
 
 ### Conventional Commits & Release Notes
@@ -449,14 +451,14 @@ terraform-provider-kosli/
 ├── adrs/                   # Architecture Decision Records
 ├── docs/                   # Generated Terraform Registry documentation
 ├── examples/               # Example Terraform configurations
-├── internal/               # Internal provider implementation (future)
+├── internal/               # Internal provider implementation
 │   └── provider/          # Terraform provider resources/data sources
 ├── pkg/                   # Public packages
 │   └── client/            # Kosli API client (reusable)
 ├── templates/             # Documentation templates
 ├── go.mod                 # Go module definition
 ├── Makefile              # Build and test automation
-├── main.go               # Provider entry point (future)
+├── main.go               # Provider entry point
 └── README.md             # Project overview
 ```
 
@@ -464,7 +466,7 @@ terraform-provider-kosli/
 
 - **`adrs/`** - Architecture Decision Records documenting design decisions
 - **`pkg/client/`** - Reusable Go API client for Kosli (can be imported by other projects)
-- **`internal/provider/`** - Terraform-specific provider implementation (future)
+- **`internal/provider/`** - Terraform-specific provider implementation
 - **`examples/`** - Terraform configuration examples for testing and documentation
 - **`docs/`** - Generated documentation (do not edit manually)
 - **`templates/`** - tfplugindocs templates for documentation generation
@@ -509,10 +511,10 @@ When adding or updating Terraform examples in the `examples/` directory:
 
 3. **Validate all examples** before committing:
    ```bash
-   terraform validate examples/resources/kosli_custom_attestation_type/
-   terraform validate examples/data-sources/kosli_custom_attestation_type/
-   terraform validate examples/complete/
+   terraform fmt -check -recursive examples
+   terraform -chdir=examples/resources/kosli_custom_attestation_type validate -query
    ```
+   `make list-examples` prints every directory CI validates.
 
 4. **Example requirements:**
    - Must include `terraform.tfvars.example` for any required variables

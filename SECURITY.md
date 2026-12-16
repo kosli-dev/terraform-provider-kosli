@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The provider is pre-1.0, so fixes ship only in the latest release.
+Fixes ship only in the latest release.
 
 If you find a problem in an older release, check the latest one first.
 
