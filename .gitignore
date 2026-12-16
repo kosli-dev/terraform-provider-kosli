@@ -5,6 +5,7 @@
 *.so
 *.dylib
 terraform-provider-kosli
+dev.tfrc
 dist/
 
 # Test binary

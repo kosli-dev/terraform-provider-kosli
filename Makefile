@@ -18,10 +18,8 @@ GOVET=$(GOCMD) vet
 # Pinned in tools/go.mod, outside the provider's dependency graph
 GOTESTSUM=$(GOCMD) tool -modfile=tools/go.mod gotestsum
 
-# Terraform provider installation directory
-# This follows the terraform provider plugin directory structure
-OS_ARCH=$(shell go env GOOS)_$(shell go env GOARCH)
-INSTALL_DIR=~/.terraform.d/plugins/registry.terraform.io/kosli-dev/kosli/dev/$(OS_ARCH)
+# Terraform CLI config that points kosli-dev/kosli at the binary built here
+DEV_TFRC=$(CURDIR)/dev.tfrc
 
 # Coverage output
 COVERAGE_OUT=coverage.out
@@ -39,31 +37,18 @@ build:
 	@echo "Building $(BINARY)..."
 	$(GOBUILD) -o $(BINARY) -v
 
-# Install the provider locally for development
-install:
-	@if [ ! -f $(BINARY) ]; then \
-		echo "Error: $(BINARY) not found. Run 'make build' first."; \
-		exit 1; \
-	fi
-	@echo "Installing $(BINARY) to $(INSTALL_DIR)..."
-	@mkdir -p $(INSTALL_DIR)
-	@cp $(BINARY) $(INSTALL_DIR)/
-	@echo "Provider installed successfully"
-	@echo "You can now use it in your Terraform configurations with:"
-	@echo "  terraform {"
-	@echo "    required_providers {"
-	@echo "      kosli = {"
-	@echo "        source = \"kosli-dev/kosli\""
-	@echo "        version = \"dev\""
-	@echo "      }"
-	@echo "    }"
-	@echo "  }"
+# Write a Terraform CLI config with a dev override for the local build
+install: build
+	@printf 'provider_installation {\n  dev_overrides {\n    "kosli-dev/kosli" = "%s"\n  }\n  direct {}\n}\n' "$(CURDIR)" > $(DEV_TFRC)
+	@echo "Wrote $(DEV_TFRC). To use the local build:"
+	@echo "  export TF_CLI_CONFIG_FILE=$(DEV_TFRC)"
+	@echo "Leave 'version' out of required_providers and skip 'terraform init'."
 
 # Clean build artifacts
 clean:
 	@echo "Cleaning..."
 	$(GOCLEAN)
-	@rm -f $(BINARY)
+	@rm -f $(BINARY) $(DEV_TFRC)
 	@rm -f $(COVERAGE_OUT)
 	@rm -rf $(JUNIT_DIR)
 	@echo "Clean complete"
@@ -294,7 +279,7 @@ help:
 	@echo ""
 	@echo "Build targets:"
 	@echo "  build         Build the provider binary"
-	@echo "  install       Install the provider locally for development"
+	@echo "  install       Build, and write dev.tfrc: a dev override for the local build"
 	@echo "  clean         Remove build artifacts"
 	@echo ""
 	@echo "Test targets:"
@@ -366,4 +351,4 @@ help:
 	@echo "Example usage:"
 	@echo "  make build    # Build the provider"
 	@echo "  make test     # Run tests with coverage"
-	@echo "  make install  # Install locally for development"
+	@echo "  make install  # Build and write the dev override"

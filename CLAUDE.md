@@ -13,7 +13,7 @@ This is a Terraform provider for Kosli (https://kosli.com), built using the terr
 ### Build and Install
 ```bash
 make build              # Build the provider binary
-make install            # Copy the binary to ~/.terraform.d/plugins/ (for local runs use a dev override, see Local Development)
+make install            # Build, and write dev.tfrc: a dev override for the local build (see Local Development)
 make clean              # Remove build artifacts
 ```
 
@@ -267,7 +267,7 @@ provider_installation {
 }
 ```
 
-`version = "dev"` is not a valid version constraint, so the directory `make install` fills cannot be selected from a configuration.
+`make install` builds the binary and writes that file as `dev.tfrc` in the repository root (ignored by git); export `TF_CLI_CONFIG_FILE` to its path.
 
 ### Debugging
 ```bash
