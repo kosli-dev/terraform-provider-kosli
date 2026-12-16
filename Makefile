@@ -27,7 +27,7 @@ COVERAGE_OUT=coverage.out
 # JUnit XML output for `kosli attest junit`
 JUNIT_DIR=test-results
 
-.PHONY: all build clean test test-junit test-coverage testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install docs list-examples help default
+.PHONY: all build clean test test-junit test-coverage testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
 
 # Default target
 default: build
@@ -37,8 +37,13 @@ build:
 	@echo "Building $(BINARY)..."
 	$(GOBUILD) -o $(BINARY) -v
 
-# Write a Terraform CLI config with a dev override for the local build
-install: build
+# Build, then point Terraform at the result
+install: build dev-override
+
+# Write a Terraform CLI config with a dev override for the binary in this
+# directory. The path goes into the file unescaped, so it must hold no
+# backslash or double quote.
+dev-override:
 	@printf 'provider_installation {\n  dev_overrides {\n    "kosli-dev/kosli" = "%s"\n  }\n  direct {}\n}\n' "$(CURDIR)" > $(DEV_TFRC)
 	@echo "Wrote $(DEV_TFRC). To use the local build:"
 	@echo "  export TF_CLI_CONFIG_FILE=$(DEV_TFRC)"
@@ -280,6 +285,7 @@ help:
 	@echo "Build targets:"
 	@echo "  build         Build the provider binary"
 	@echo "  install       Build, and write dev.tfrc: a dev override for the local build"
+	@echo "  dev-override  Write dev.tfrc for a binary that is already here"
 	@echo "  clean         Remove build artifacts"
 	@echo ""
 	@echo "Test targets:"
