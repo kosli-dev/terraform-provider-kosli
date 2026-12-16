@@ -62,6 +62,9 @@ type controlResourceIdentityModel struct {
 // Metadata returns the resource type name.
 func (r *controlResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_control"
+	// Kosli matches an identifier in any letter case and Read stores the
+	// spelling it answers with, so the identity can change on a refresh.
+	resp.ResourceBehavior.MutableIdentity = true
 }
 
 // IdentitySchema defines the resource identity: controls are uniquely

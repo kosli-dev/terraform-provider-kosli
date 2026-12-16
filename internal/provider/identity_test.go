@@ -27,7 +27,7 @@ var wantResourceIdentities = map[string]struct {
 	mutable    bool
 }{
 	"kosli_action":                  {[]string{"name"}, true},
-	"kosli_control":                 {[]string{"identifier"}, false},
+	"kosli_control":                 {[]string{"identifier"}, true},
 	"kosli_custom_attestation_type": {[]string{"name"}, false},
 	"kosli_environment":             {[]string{"name"}, true},
 	"kosli_flow":                    {[]string{"name"}, true},
@@ -489,5 +489,94 @@ func TestActionResource_Read_RenamedOutsideTerraform(t *testing.T) {
 	var stateName string
 	if err := stateAttrs["name"].As(&stateName); err != nil || stateName != "renamed-outside" {
 		t.Errorf("state name = %q (%v), want renamed-outside", stateName, err)
+	}
+}
+
+// Kosli finds a control by its identifier in any letter case and answers with
+// the stored spelling, so a refresh can change the identity. The read must
+// accept that, and the changed identifier then plans as a replacement.
+func TestControlResource_Read_IdentifierSpelledDifferentlyByKosli(t *testing.T) {
+	ctx := context.Background()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/api/v2/controls/test-org/sdlc-001" {
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte(`{"message": "not found"}`))
+			return
+		}
+		w.Write([]byte(`{"identifier": "SDLC-001", "name": "Code review", "description": "", "links": {},
+			"version": 1, "created_at": 1633123457.0, "created_by": "me", "tags": {}, "archived": false,
+			"policies_referencing": []}`))
+	}))
+	defer api.Close()
+
+	server, schemas := configuredProviderServer(t, api.URL)
+	identities, err := server.GetResourceIdentitySchemas(ctx, &tfprotov6.GetResourceIdentitySchemasRequest{})
+	if err != nil {
+		t.Fatalf("GetResourceIdentitySchemas failed: %v", err)
+	}
+
+	stringMap := tftypes.Map{ElementType: tftypes.String}
+	stateType := schemas.ResourceSchemas["kosli_control"].ValueType()
+	state, err := tfprotov6.NewDynamicValue(stateType, tftypes.NewValue(stateType, map[string]tftypes.Value{
+		"identifier":           tftypes.NewValue(tftypes.String, "sdlc-001"),
+		"name":                 tftypes.NewValue(tftypes.String, "Code review"),
+		"description":          tftypes.NewValue(tftypes.String, nil),
+		"links":                tftypes.NewValue(stringMap, nil),
+		"version":              tftypes.NewValue(tftypes.Number, 1),
+		"created_at":           tftypes.NewValue(tftypes.String, "2021-10-01T21:24:17Z"),
+		"created_by":           tftypes.NewValue(tftypes.String, "me"),
+		"tags":                 tftypes.NewValue(stringMap, map[string]tftypes.Value{}),
+		"policies_referencing": tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, []tftypes.Value{}),
+	}))
+	if err != nil {
+		t.Fatalf("failed to encode the prior state: %v", err)
+	}
+	identityType := identities.IdentitySchemas["kosli_control"].ValueType()
+	identity, err := tfprotov6.NewDynamicValue(identityType, tftypes.NewValue(identityType, map[string]tftypes.Value{
+		"identifier": tftypes.NewValue(tftypes.String, "sdlc-001"),
+	}))
+	if err != nil {
+		t.Fatalf("failed to encode the prior identity: %v", err)
+	}
+
+	resp, err := server.ReadResource(ctx, &tfprotov6.ReadResourceRequest{
+		TypeName:        "kosli_control",
+		CurrentState:    &state,
+		CurrentIdentity: &tfprotov6.ResourceIdentityData{IdentityData: &identity},
+	})
+	if err != nil {
+		t.Fatalf("ReadResource failed: %v", err)
+	}
+	for _, d := range resp.Diagnostics {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
+			t.Fatalf("the refresh failed: %s: %s", d.Summary, d.Detail)
+		}
+	}
+
+	newIdentity, err := resp.NewIdentity.IdentityData.Unmarshal(identityType)
+	if err != nil {
+		t.Fatalf("failed to decode the new identity: %v", err)
+	}
+	var identityAttrs map[string]tftypes.Value
+	if err := newIdentity.As(&identityAttrs); err != nil {
+		t.Fatalf("failed to read the new identity: %v", err)
+	}
+	var identifier string
+	if err := identityAttrs["identifier"].As(&identifier); err != nil || identifier != "SDLC-001" {
+		t.Errorf("identity identifier = %q (%v), want SDLC-001", identifier, err)
+	}
+
+	newState, err := resp.NewState.Unmarshal(stateType)
+	if err != nil {
+		t.Fatalf("failed to decode the new state: %v", err)
+	}
+	var stateAttrs map[string]tftypes.Value
+	if err := newState.As(&stateAttrs); err != nil {
+		t.Fatalf("failed to read the new state: %v", err)
+	}
+	var stateIdentifier string
+	if err := stateAttrs["identifier"].As(&stateIdentifier); err != nil || stateIdentifier != "SDLC-001" {
+		t.Errorf("state identifier = %q (%v), want SDLC-001", stateIdentifier, err)
 	}
 }
