@@ -36,8 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The documented minimum, the version the other workflows use, and
-        # the newest release.
+        # The documented minimum, the minimum for terraform query, and the
+        # newest release.
         terraform: ['~1.10.0', '~1.14.0', 'latest']
 
     steps:
