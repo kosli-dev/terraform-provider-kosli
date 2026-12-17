@@ -42,6 +42,11 @@ jobs:
       pull-requests: write
       id-token: write  # required for the Anthropic OIDC/WIF token exchange
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Resolve release version
         id: version
         env:
