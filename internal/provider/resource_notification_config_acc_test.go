@@ -14,7 +14,9 @@ import (
 // Notification configs are org-wide singletons keyed by notification type, so
 // these tests cannot use random names: every test configures api_key_expiry on
 // the test organization, replacing whatever is set there, and must not run in
-// parallel with another test that does the same. Webhook targets use the
+// parallel with another test that does the same. That includes another CI run
+// against the same organization, so they go through
+// testAccOrgSingletonPreCheck and only run where that is safe. Webhook targets use the
 // reserved .invalid TLD (RFC 2606) so nothing is ever delivered to a real host.
 
 // testAccNotificationConfigClient builds an API client from the acceptance test environment.
@@ -29,7 +31,7 @@ func testAccNotificationConfigClient() (*client.Client, error) {
 // testAccNotificationConfigPreCheck skips when the target Kosli instance does
 // not serve the notification config API yet.
 func testAccNotificationConfigPreCheck(t *testing.T) {
-	testAccPreCheck(t)
+	testAccOrgSingletonPreCheck(t)
 
 	c, err := testAccNotificationConfigClient()
 	if err != nil {

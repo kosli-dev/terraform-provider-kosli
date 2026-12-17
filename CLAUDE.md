@@ -157,6 +157,7 @@ Kosli strips leading and trailing whitespace from every top-level string of a re
 
 - Unit tests should mock HTTP responses
 - Acceptance tests (`TF_ACC=1`) create real resources - use test org
+- A resource Kosli holds once per organization (`kosli_notification_config`) cannot have a random name, so two CI runs testing it at once undo each other's steps. Its acceptance tests use `testAccOrgSingletonPreCheck`, which skips unless `KOSLI_ACC_ORG_SINGLETONS` is set. Only `main.yaml` sets it, because the Main Pipeline never runs twice at once, so pull request runs skip these tests. Use the same pre-check for any new singleton
 - Compatibility tests (`TestCompat...`, `TF_COMPAT=1`) run the real Terraform CLI against the provider with the Kosli API faked by `fakeKosli` (`internal/provider/compat_fake_test.go`). They cover what depends on the Terraform version: plan, apply, import, identity, private state, state upgrade and `terraform query`. Add a case, and the endpoints it needs to the fake, when a change depends on that. `make test` skips them
 - All acceptance tests require `KOSLI_API_TOKEN` and `KOSLI_ORG` env vars
 - Tests timeout after 30 minutes

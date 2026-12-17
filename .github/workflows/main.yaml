@@ -157,6 +157,11 @@ jobs:
         continue-on-error: true
         run: make testacc-junit
         timeout-minutes: 30
+        env:
+          # Tests of per-organization singletons, such as the notification
+          # config, run here only: this workflow never runs twice at once, so
+          # no other run can change the same object in the middle of a test.
+          KOSLI_ACC_ORG_SINGLETONS: '1'
 
       - name: Attest acceptance tests
         if: always()

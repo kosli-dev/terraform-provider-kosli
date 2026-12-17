@@ -129,6 +129,15 @@ make testacc
 
 > **Warning:** Acceptance tests may create/modify/delete resources in your Kosli organization. Use a test organization when possible.
 
+**Tests that are skipped by default:** the `kosli_notification_config` tests change a setting Kosli holds once per organization, so they cannot use random names and two runs at the same time break each other. They are skipped unless `KOSLI_ACC_ORG_SINGLETONS` is set. CI sets it only on `main`, so these tests do not run on pull requests. To run them yourself, against an organization nothing else is testing at that moment:
+
+```bash
+make testacc-notification-config
+make testacc-notification-config-datasource
+```
+
+A test for another per-organization singleton should use `testAccOrgSingletonPreCheck` as its pre-check.
+
 ### Terraform Compatibility Tests
 
 The compatibility tests (`TestCompat...` in `internal/provider/compat_test.go`) run the real Terraform CLI against the provider, with the Kosli API replaced by an in-memory fake (`compat_fake_test.go`). They check that plan, apply, import, resource identity, state upgrade and `terraform query` work on a given Terraform version. They need no credentials and create nothing in Kosli.
