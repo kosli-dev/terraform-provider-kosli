@@ -169,12 +169,12 @@ testacc-logical-environment-datasource: check-testacc-env
 # Run acceptance tests for notification config resource
 testacc-notification-config: check-testacc-env
 	@echo "Running acceptance tests for notification_config resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigResource' -timeout 30m
+	TF_ACC=1 KOSLI_ACC_ORG_SINGLETONS=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigResource' -timeout 30m
 
 # Run acceptance tests for notification config data source
 testacc-notification-config-datasource: check-testacc-env
 	@echo "Running acceptance tests for notification_config data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigDataSource' -timeout 30m
+	TF_ACC=1 KOSLI_ACC_ORG_SINGLETONS=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigDataSource' -timeout 30m
 
 # Run acceptance tests for policy resource
 testacc-policy: check-testacc-env

@@ -21,6 +21,22 @@ func testAccPreCheck(t *testing.T) {
 	}
 }
 
+// orgSingletonEnvVar turns on the acceptance tests of resources Kosli holds
+// once per organization, which cannot have a random name. Two runs that test
+// one at the same time undo each other's steps, so only the Main Pipeline,
+// which never runs twice at once, sets it.
+const orgSingletonEnvVar = "KOSLI_ACC_ORG_SINGLETONS"
+
+// testAccOrgSingletonPreCheck is the pre-check for a test of such a resource.
+// It skips the test unless orgSingletonEnvVar is set.
+func testAccOrgSingletonPreCheck(t *testing.T) {
+	t.Helper()
+	testAccPreCheck(t)
+	if os.Getenv(orgSingletonEnvVar) == "" {
+		t.Skipf("Tests of per-organization singletons are skipped unless env '%s' is set", orgSingletonEnvVar)
+	}
+}
+
 // TestAccCustomAttestationTypeResource_basic tests minimal required configuration
 func TestAccCustomAttestationTypeResource_basic(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test")
