@@ -27,7 +27,7 @@ COVERAGE_OUT=coverage.out
 # JUnit XML output for `kosli attest junit`
 JUNIT_DIR=test-results
 
-.PHONY: all build clean test test-junit test-coverage testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
+.PHONY: all build clean test test-junit test-coverage test-compat testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
 
 # Default target
 default: build
@@ -73,6 +73,13 @@ test-junit:
 test-coverage: test
 	@echo "Generating coverage report..."
 	$(GOCMD) tool cover -html=$(COVERAGE_OUT)
+
+# Run the Terraform compatibility suite against the terraform on PATH.
+# It fakes the Kosli API, so it needs no credentials. -count=1 because the
+# test cache does not know which Terraform version a cached result is from.
+test-compat:
+	@echo "Running Terraform compatibility tests with $$(terraform version | head -n 1)..."
+	TF_COMPAT=1 $(GOTEST) -v ./internal/provider/... -run='TestCompat' -count=1 -timeout 10m
 
 # Check that required environment variables are set for acceptance tests
 check-testacc-env:
@@ -292,6 +299,7 @@ help:
 	@echo "  test          Run unit tests with coverage enabled"
 	@echo "  test-junit    Run unit tests with coverage and a JUnit report in $(JUNIT_DIR)/unit"
 	@echo "  test-coverage Generate and display coverage report"
+	@echo "  test-compat   Run the Terraform compatibility suite against the terraform on PATH"
 	@echo "  testacc       Run acceptance tests (with TF_ACC=1)"
 	@echo "  testacc-junit Run acceptance tests with a JUnit report in $(JUNIT_DIR)/acceptance"
 	@echo "  testacc-action"

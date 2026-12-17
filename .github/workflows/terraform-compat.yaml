@@ -1,0 +1,90 @@
+name: Terraform Compatibility
+
+# Runs the Terraform compatibility suite (the TestCompat tests) once per
+# supported Terraform version. The suite drives the real Terraform CLI against
+# the provider with the Kosli API faked, so it needs no secrets and creates
+# nothing in Kosli.
+#
+# The schedule is what catches a new Terraform release: the "latest" leg
+# floats, so nothing in the repository changes when Terraform does.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compat:
+    name: Terraform ${{ matrix.terraform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # The documented minimum, the version the other workflows use, and
+        # the newest release.
+        terraform: ['~1.10.0', '~1.14.0', 'latest']
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          check-latest: true
+          go-version-file: '.go-version'
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ matrix.terraform }}
+          terraform_wrapper: false
+
+      - name: Show Terraform version
+        run: terraform version
+
+      - name: Run compatibility tests
+        run: make test-compat
+
+  # GitHub only emails a failed scheduled run to whoever last edited the cron
+  # line, so the weekly run reports a failure as an issue instead.
+  report-scheduled-failure:
+    name: Report scheduled failure
+    needs: compat
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+
+    steps:
+      - name: Open or update an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: Terraform compatibility suite failed on the weekly run
+        run: |
+          body="The scheduled Terraform compatibility run failed: ${RUN_URL}
+
+          The \`latest\` leg floats, so a new Terraform release is the likely cause. Check which legs failed before looking at recent provider changes."
+
+          existing=$(gh issue list --state open --search "\"${TITLE}\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "${existing}" ]; then
+            gh issue comment "${existing}" --body "${body}"
+          else
+            gh issue create --title "${TITLE}" --body "${body}"
+          fi
