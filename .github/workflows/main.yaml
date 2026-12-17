@@ -20,7 +20,7 @@ env:
   KOSLI_ORG: ${{ vars.KOSLI_ORG }}
   REPO_NAME: ${{ github.event.repository.name }}
   KOSLI_VERSION: 'latest'
-  TRIVY_VERSION: 'v0.75.0'
+  TRIVY_VERSION: 'v0.77.0'
 
 permissions:
   contents: read
@@ -134,7 +134,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          terraform_version: "~1.14.0"
+          terraform_version: "~1.17.0"
           terraform_wrapper: false
 
       - name: Run acceptance tests
@@ -327,7 +327,7 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          terraform_version: "~1.14.0"
+          terraform_version: "~1.17.0"
           terraform_wrapper: false
 
       - name: Configure Terraform dev override

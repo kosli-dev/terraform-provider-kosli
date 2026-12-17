@@ -145,7 +145,7 @@ TF_ACC_TERRAFORM_VERSION=1.10.5 make test-compat
 
 `make test` skips these tests; they only run when `TF_COMPAT` is set, which `make test-compat` does. The state upgrade test downloads an earlier provider release from the Terraform Registry, so it needs network access.
 
-CI runs the suite on the minimum supported Terraform version, on 1.14 and on the latest release (`.github/workflows/terraform-compat.yaml`), on every pull request and once a week. When a change depends on how Terraform talks to the provider, such as a new state upgrader or a new use of identity or private state, add a case here. If the case reaches an endpoint the fake does not implement, the test fails and names it.
+CI runs the suite on the minimum supported Terraform version, on 1.14 (the minimum for `terraform query`) and on the latest release (`.github/workflows/terraform-compat.yaml`), on every pull request and once a week. When a change depends on how Terraform talks to the provider, such as a new state upgrader or a new use of identity or private state, add a case here. If the case reaches an endpoint the fake does not implement, the test fails and names it.
 
 ### Running Specific Tests
 
