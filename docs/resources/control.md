@@ -78,7 +78,7 @@ import {
 
 ### Required
 
-- `identifier` (String) Unique identifier of the control within the organization (e.g. `SDLC-001`). Must start with a letter or number and contain only letters, numbers, periods (`.`), hyphens (`-`), underscores (`_`), and tildes (`~`). Changing this will force recreation of the resource.
+- `identifier` (String) Unique identifier of the control within the organization (e.g. `SDLC-001`). Must start with a letter or number and contain only letters, numbers, periods (`.`), hyphens (`-`), underscores (`_`), and tildes (`~`). Kosli compares identifiers without regard to case. Changing this to a different control will force recreation of the resource.
 - `name` (String) Human-readable display name of the control (e.g. `Binary provenance`). Can be changed without recreating the control.
 
 ### Optional

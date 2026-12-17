@@ -184,7 +184,7 @@ brew install golangci-lint
 
 ### Using the Local Provider
 
-Point Terraform at the binary `make build` produces with a development override. Put this in `~/.terraformrc`, or in any file named by `TF_CLI_CONFIG_FILE`:
+Point Terraform at the locally built binary with a development override. `make install` builds the binary, writes the override to `dev.tfrc` in the repository root and prints the `export TF_CLI_CONFIG_FILE=...` line to run. To write it by hand, put this in `~/.terraformrc`, or in any file named by `TF_CLI_CONFIG_FILE`:
 
 ```hcl
 provider_installation {

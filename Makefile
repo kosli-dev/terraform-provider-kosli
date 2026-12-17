@@ -18,10 +18,8 @@ GOVET=$(GOCMD) vet
 # Pinned in tools/go.mod, outside the provider's dependency graph
 GOTESTSUM=$(GOCMD) tool -modfile=tools/go.mod gotestsum
 
-# Terraform provider installation directory
-# This follows the terraform provider plugin directory structure
-OS_ARCH=$(shell go env GOOS)_$(shell go env GOARCH)
-INSTALL_DIR=~/.terraform.d/plugins/registry.terraform.io/kosli-dev/kosli/dev/$(OS_ARCH)
+# Terraform CLI config that points kosli-dev/kosli at the binary built here
+DEV_TFRC=$(CURDIR)/dev.tfrc
 
 # Coverage output
 COVERAGE_OUT=coverage.out
@@ -29,7 +27,7 @@ COVERAGE_OUT=coverage.out
 # JUnit XML output for `kosli attest junit`
 JUNIT_DIR=test-results
 
-.PHONY: all build clean test test-junit test-coverage testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install docs list-examples help default
+.PHONY: all build clean test test-junit test-coverage testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
 
 # Default target
 default: build
@@ -39,31 +37,23 @@ build:
 	@echo "Building $(BINARY)..."
 	$(GOBUILD) -o $(BINARY) -v
 
-# Install the provider locally for development
-install:
-	@if [ ! -f $(BINARY) ]; then \
-		echo "Error: $(BINARY) not found. Run 'make build' first."; \
-		exit 1; \
-	fi
-	@echo "Installing $(BINARY) to $(INSTALL_DIR)..."
-	@mkdir -p $(INSTALL_DIR)
-	@cp $(BINARY) $(INSTALL_DIR)/
-	@echo "Provider installed successfully"
-	@echo "You can now use it in your Terraform configurations with:"
-	@echo "  terraform {"
-	@echo "    required_providers {"
-	@echo "      kosli = {"
-	@echo "        source = \"kosli-dev/kosli\""
-	@echo "        version = \"dev\""
-	@echo "      }"
-	@echo "    }"
-	@echo "  }"
+# Build, then point Terraform at the result
+install: build dev-override
+
+# Write a Terraform CLI config with a dev override for the binary in this
+# directory. The path goes into the file unescaped, so it must hold no
+# backslash or double quote.
+dev-override:
+	@printf 'provider_installation {\n  dev_overrides {\n    "kosli-dev/kosli" = "%s"\n  }\n  direct {}\n}\n' "$(CURDIR)" > $(DEV_TFRC)
+	@echo "Wrote $(DEV_TFRC). To use the local build:"
+	@echo "  export TF_CLI_CONFIG_FILE=$(DEV_TFRC)"
+	@echo "Leave 'version' out of required_providers and skip 'terraform init'."
 
 # Clean build artifacts
 clean:
 	@echo "Cleaning..."
 	$(GOCLEAN)
-	@rm -f $(BINARY)
+	@rm -f $(BINARY) $(DEV_TFRC)
 	@rm -f $(COVERAGE_OUT)
 	@rm -rf $(JUNIT_DIR)
 	@echo "Clean complete"
@@ -294,7 +284,8 @@ help:
 	@echo ""
 	@echo "Build targets:"
 	@echo "  build         Build the provider binary"
-	@echo "  install       Install the provider locally for development"
+	@echo "  install       Build, and write dev.tfrc: a dev override for the local build"
+	@echo "  dev-override  Write dev.tfrc for a binary that is already here"
 	@echo "  clean         Remove build artifacts"
 	@echo ""
 	@echo "Test targets:"
@@ -366,4 +357,4 @@ help:
 	@echo "Example usage:"
 	@echo "  make build    # Build the provider"
 	@echo "  make test     # Run tests with coverage"
-	@echo "  make install  # Install locally for development"
+	@echo "  make install  # Build and write the dev override"
