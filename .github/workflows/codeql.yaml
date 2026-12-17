@@ -41,6 +41,11 @@ jobs:
             build-mode: autobuild
 
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -92,6 +97,11 @@ jobs:
       KOSLI_ORG: ${{ vars.KOSLI_ORG }}
 
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Setup Kosli CLI
         uses: kosli-dev/setup-cli-action@f91be03634db59cf9d71c9124242e2bf222f0a31 # v5.2.5
         with:

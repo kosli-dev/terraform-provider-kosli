@@ -26,6 +26,11 @@ jobs:
       id-token: write
       pull-requests: write
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -99,6 +104,11 @@ jobs:
       issues: read
       id-token: write
     steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0     # full history so the follow-up step can diff before..after
