@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.0.0 (December 17, 2026)
+
+BREAKING CHANGES:
+
+* resource/kosli_action: Removed the `webhook_url` attribute in favour of `webhooks`; a configuration that sets `webhook_url` now fails with "Unsupported argument", so replace `webhook_url = "https://..."` with `webhooks = ["https://..."]`. Stored values are moved into `webhooks` by a state upgrade, so a rewritten configuration plans no change [GH-364]
+
+IMPROVEMENTS:
+
+* docs: Updated the README and provider documentation for 1.0, including how to create an API key for a service account and how to test a local build with a development override [GH-363]
+
+BUG FIXES:
+
+* resource/kosli_action: Fixed the state upgrade from `webhook_url` to `webhooks` storing a webhook twice when the URLs differ only in letter case or a trailing slash [GH-366]
+* resource/kosli_control: Fixed a change in the letter case of `identifier` replacing the control; it is now an update in place, and a refresh no longer fails with "Unexpected Identity Change" when Kosli returns a different spelling [GH-367]
+
 ## v0.15.0 (December 15, 2026)
 
 BREAKING CHANGES:
