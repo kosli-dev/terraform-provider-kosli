@@ -78,7 +78,13 @@ test-coverage: test
 # It fakes the Kosli API, so it needs no credentials. -count=1 because the
 # test cache does not know which Terraform version a cached result is from.
 test-compat:
-	@echo "Running Terraform compatibility tests with $$(terraform version | head -n 1)..."
+	@if [ -n "$$TF_ACC_TERRAFORM_VERSION" ]; then \
+		echo "Running Terraform compatibility tests with Terraform v$$TF_ACC_TERRAFORM_VERSION (downloaded)..."; \
+	elif command -v terraform >/dev/null 2>&1; then \
+		echo "Running Terraform compatibility tests with $$(terraform version | head -n 1)..."; \
+	else \
+		echo "Running Terraform compatibility tests with the latest Terraform (downloaded: none on PATH)..."; \
+	fi
 	TF_COMPAT=1 $(GOTEST) -v ./internal/provider/... -run='TestCompat' -count=1 -timeout 10m
 
 # Check that required environment variables are set for acceptance tests
