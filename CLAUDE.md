@@ -24,6 +24,10 @@ make test               # Run unit tests with coverage (coverage.out)
 make test-junit         # Same, plus JUnit XML in test-results/unit (used by CI)
 make test-coverage      # Generate HTML coverage report
 
+# Terraform compatibility tests (real Terraform CLI, faked Kosli API, no credentials)
+make test-compat        # Run against the terraform on PATH
+TF_ACC_TERRAFORM_VERSION=1.10.5 make test-compat   # Run against another version (downloaded)
+
 # Acceptance tests (requires KOSLI_API_TOKEN and KOSLI_ORG)
 make testacc            # Run all acceptance tests
 make testacc-junit      # Same, plus JUnit XML in test-results/acceptance (used by CI)
@@ -153,6 +157,7 @@ Kosli strips leading and trailing whitespace from every top-level string of a re
 
 - Unit tests should mock HTTP responses
 - Acceptance tests (`TF_ACC=1`) create real resources - use test org
+- Compatibility tests (`TestCompat...`, `TF_COMPAT=1`) run the real Terraform CLI against the provider with the Kosli API faked by `fakeKosli` (`internal/provider/compat_fake_test.go`). They cover what depends on the Terraform version: plan, apply, import, identity, private state, state upgrade and `terraform query`. Add a case, and the endpoints it needs to the fake, when a change depends on that. `make test` skips them
 - All acceptance tests require `KOSLI_API_TOKEN` and `KOSLI_ORG` env vars
 - Tests timeout after 30 minutes
 
@@ -167,9 +172,10 @@ Ensure examples include:
 
 ## CI/CD Pipeline
 
-The workflows in `.github/workflows/` say what runs and when: `main.yaml` (push to `main`), `ci.yaml` and `pr.yaml` (pull requests), `codeql.yaml`, `claude-review.yaml`, `claude-manual.yaml`, `release.yaml` and `changelog.yaml`. Read them for stages and triggers. What they do not make obvious:
+The workflows in `.github/workflows/` say what runs and when: `main.yaml` (push to `main`), `ci.yaml` and `pr.yaml` (pull requests), `terraform-compat.yaml`, `codeql.yaml`, `claude-review.yaml`, `claude-manual.yaml`, `release.yaml` and `changelog.yaml`. Read them for stages and triggers. What they do not make obvious:
 
 - **Kosli trail:** `main.yaml` attests the binary, SBOM, JUnit results, Trivy scan, CodeQL scan and PR approval to a trail named by the commit SHA, against the flow template `kosli/template.yml`. The release gate asserts that trail, so a commit on `main` without a Main Pipeline run cannot be released
+- **Terraform versions:** `ci.yaml` and `main.yaml` run everything on Terraform 1.14. Only `terraform-compat.yaml` runs a version matrix: the documented minimum (1.10), 1.14 and `latest`, which floats. Its weekly schedule is what finds a breaking Terraform release, and a failed scheduled run opens an issue (or comments on the open one). It stays out of the Kosli trail, so it does not affect the release gate
 - **Security Scan does not gate Build:** Trivy findings make the `trivy-scan` attestation non-compliant and then fail the job, so the run goes red, but Build does not depend on it
 - **Trivy is pinned by commit SHA** (`aquasecurity/setup-trivy`) plus an explicit `TRIVY_VERSION`. The aquasecurity action tags were hijacked in March 2026, so never reference them by tag
 - **harden-runner** (`step-security/harden-runner`, pinned by commit SHA) is the first step of every job, with `egress-policy: audit`: outbound traffic is recorded, nothing is blocked. A new job needs the step too
