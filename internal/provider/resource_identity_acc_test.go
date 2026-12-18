@@ -160,6 +160,16 @@ func TestAccRepoTagsResource_identity(t *testing.T) {
 		map[string]knownvalue.Check{"repo_id": knownvalue.StringExact(repo.ID)})
 }
 
+func TestAccOIDCTrustRuleResource_identity(t *testing.T) {
+	rName := acctest.RandomWithPrefix("tf-acc-test")
+	testAccIdentity(t, func() { testAccPreCheck(t) }, nil,
+		testAccOIDCTrustRuleResourceConfig(rName, "repo:my-org/my-repo:ref:refs/heads/main", ""), "kosli_oidc_trust_rule.test",
+		map[string]knownvalue.Check{
+			"service_account_name": knownvalue.StringExact(rName),
+			"id":                   knownvalue.NotNull(),
+		})
+}
+
 func TestAccServiceAccountResource_identity(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test")
 	testAccIdentity(t, func() { testAccPreCheck(t) }, nil,
