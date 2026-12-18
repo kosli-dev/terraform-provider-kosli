@@ -200,6 +200,7 @@ func TestKosliProvider_Resources(t *testing.T) {
 		"kosli_flow",
 		"kosli_logical_environment",
 		"kosli_notification_config",
+		"kosli_oidc_trust_rule",
 		"kosli_policy",
 		"kosli_policy_attachment",
 		"kosli_rego_policy",

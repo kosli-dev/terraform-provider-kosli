@@ -33,6 +33,7 @@ var wantResourceIdentities = map[string]struct {
 	"kosli_flow":                    {[]string{"name"}, true},
 	"kosli_logical_environment":     {[]string{"name"}, true},
 	"kosli_notification_config":     {[]string{"notification_type"}, true},
+	"kosli_oidc_trust_rule":         {[]string{"id", "service_account_name"}, false},
 	"kosli_policy":                  {[]string{"name"}, true},
 	"kosli_policy_attachment":       {[]string{"environment_name", "policy_name"}, false},
 	"kosli_rego_policy":             {[]string{"identifier"}, true},

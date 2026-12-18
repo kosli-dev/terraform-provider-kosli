@@ -171,6 +171,7 @@ func (p *KosliProvider) Resources(ctx context.Context) []func() resource.Resourc
 		NewFlowResource,
 		NewLogicalEnvironmentResource,
 		NewNotificationConfigResource,
+		NewOIDCTrustRuleResource,
 		NewPolicyResource,
 		NewPolicyAttachmentResource,
 		NewRegoPolicyResource,

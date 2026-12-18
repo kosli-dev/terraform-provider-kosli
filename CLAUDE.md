@@ -93,6 +93,10 @@ The client supports:
 
 The provider's `Resources`, `DataSources` and `ListResources` functions in `internal/provider/provider.go` register every resource, data source and list resource, and `docs/` is generated from them. Read those for the current list. What the code does not make obvious:
 
+- `kosli_oidc_trust_rule`: a trust rule on a service account. Kosli has no endpoint for a single
+  rule and none that changes one, so Read finds the rule in the service account's list and every
+  argument forces replacement. Kosli refuses to create or delete a rule for a request made with an
+  access token, so the provider needs an admin's API key
 - `kosli_rego_policy`: destroy archives the policy, and creating it again unarchives it
 - `kosli_repo_tags`: keyed by the repo's internal ID. Kosli records repos from attestations, so the repo itself is not managed
 - `kosli_service_account_api_key`: the key value is returned only at creation
@@ -130,7 +134,9 @@ Every method that calls the API starts by tagging the context so requests carry 
 Kosli strips leading and trailing whitespace from every top-level string of a request body and normalizes it to Unicode NFC, so a `description` ending in a newline is stored without it. State must keep the configured spelling, or the apply fails with "Provider produced inconsistent result after apply".
 - Free-text attributes (`description`, a free-text `name`): map the API's value with `apiTextToState(data.X, apiValue)` (`internal/provider/api_text.go`), where `data` holds the plan or prior state. It also maps `""` to null
 - Values the API rewrites in ways the provider cannot reproduce (the link URLs of `kosli_control`): keep the planned value on create and update, and record the API's answer in private state so Read can tell the configured spelling from drift (`resource_control.go`)
-- Strings inside maps and lists (`tags`, `jq_rules`) are not trimmed by the API
+- Strings inside maps and lists (`tags`, `jq_rules`) are not trimmed by the API. The `claims` of
+  `kosli_oidc_trust_rule` are the exception: Kosli trims and normalizes each claim's name and
+  value, and `trustRuleClaimsToState` (`resource_oidc_trust_rule.go`) keeps the configured spelling
 
 ### Error Handling
 - Client returns structured errors with HTTP status codes
