@@ -17,7 +17,13 @@ import (
 // the configuration describes it.
 func testAccIdentity(t *testing.T, preCheck func(), checkDestroy resource.TestCheckFunc, config, resourceName string, identity map[string]knownvalue.Check) {
 	t.Helper()
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, testAccIdentityCase(preCheck, checkDestroy, config, resourceName, identity))
+}
+
+// testAccIdentityCase is the test case of testAccIdentity, for an
+// organization singleton, which has to run it with resource.Test.
+func testAccIdentityCase(preCheck func(), checkDestroy resource.TestCheckFunc, config, resourceName string, identity map[string]knownvalue.Check) resource.TestCase {
+	return resource.TestCase{
 		PreCheck: preCheck,
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			// Resource identity requires Terraform 1.12+.
@@ -38,7 +44,7 @@ func testAccIdentity(t *testing.T, preCheck func(), checkDestroy resource.TestCh
 				ImportStateKind: resource.ImportBlockWithResourceIdentity,
 			},
 		},
-	})
+	}
 }
 
 func testAccNameIdentity(name string) map[string]knownvalue.Check {
@@ -75,7 +81,7 @@ func TestAccEnvironmentResource_identityFollowsRename(t *testing.T) {
 	rRenamed := acctest.RandomWithPrefix("tf-acc-test-renamed")
 	resourceName := "kosli_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck: func() { testAccPreCheck(t) },
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			tfversion.SkipBelow(tfversion.Version1_12_0),
@@ -113,9 +119,10 @@ func TestAccLogicalEnvironmentResource_identity(t *testing.T) {
 }
 
 func TestAccNotificationConfigResource_identity(t *testing.T) {
-	testAccIdentity(t, func() { testAccNotificationConfigPreCheck(t) }, testAccCheckNotificationConfigDestroy,
+	// An organization singleton, so not in parallel with the other tests.
+	resource.Test(t, testAccIdentityCase(func() { testAccNotificationConfigPreCheck(t) }, testAccCheckNotificationConfigDestroy,
 		testAccNotificationConfigResourceConfigEmails(), "kosli_notification_config.test",
-		map[string]knownvalue.Check{"notification_type": knownvalue.StringExact("api_key_expiry")})
+		map[string]knownvalue.Check{"notification_type": knownvalue.StringExact("api_key_expiry")}))
 }
 
 func TestAccPolicyResource_identity(t *testing.T) {

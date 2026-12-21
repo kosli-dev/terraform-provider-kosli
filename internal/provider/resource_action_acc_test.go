@@ -16,7 +16,7 @@ func TestAccActionResource_basic(t *testing.T) {
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
 	resourceName := "kosli_action.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -44,7 +44,7 @@ func TestAccActionResource_update(t *testing.T) {
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
 	resourceName := "kosli_action.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -74,7 +74,7 @@ func TestAccActionResource_import(t *testing.T) {
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
 	resourceName := "kosli_action.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -104,7 +104,7 @@ func TestAccActionResource_targets(t *testing.T) {
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
 	resourceName := "kosli_action.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -155,7 +155,7 @@ func TestAccActionResource_upgradeFromWebhookURL(t *testing.T) {
 	resourceName := "kosli_action.test"
 	var number string
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck: func() { testAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
@@ -196,7 +196,7 @@ func TestAccActionResource_upgradeFromWebhookURL(t *testing.T) {
 // TestAccActionResource_requiresTarget tests that an action without any target
 // is rejected at plan time.
 func TestAccActionResource_requiresTarget(t *testing.T) {
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -215,7 +215,7 @@ func TestAccActionResource_forceRecreate(t *testing.T) {
 	envName := acctest.RandomWithPrefix("tf-acc-test-env")
 	resourceName := "kosli_action.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

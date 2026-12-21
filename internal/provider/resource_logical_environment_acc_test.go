@@ -17,7 +17,7 @@ func TestAccLogicalEnvironmentResource_basic(t *testing.T) {
 	envName2 := acctest.RandomWithPrefix("tf-acc-test-env2")
 	resourceName := "kosli_logical_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -43,7 +43,7 @@ func TestAccLogicalEnvironmentResource_full(t *testing.T) {
 	resourceName := "kosli_logical_environment.test"
 	description := "Test logical environment for acceptance testing"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -72,7 +72,7 @@ func TestAccLogicalEnvironmentResource_update(t *testing.T) {
 	description1 := "Initial description"
 	description2 := "Updated description"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -120,7 +120,7 @@ func TestAccLogicalEnvironmentResource_import(t *testing.T) {
 	envName2 := acctest.RandomWithPrefix("tf-acc-test-env2")
 	resourceName := "kosli_logical_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -158,7 +158,7 @@ func TestAccLogicalEnvironmentResource_rename(t *testing.T) {
 	description2 := "Logical environment renamed in place, description updated"
 	tags := map[string]string{"managed-by": "terraform", "team": "platform"}
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -227,7 +227,7 @@ func TestAccLogicalEnvironmentResource_emptyList(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-logical")
 	resourceName := "kosli_logical_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -254,7 +254,7 @@ func TestAccLogicalEnvironmentResource_clearDescription(t *testing.T) {
 	resourceName := "kosli_logical_environment.test"
 	description := "Initial description"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -284,7 +284,7 @@ func TestAccLogicalEnvironmentResource_optionalDescription(t *testing.T) {
 	envName2 := acctest.RandomWithPrefix("tf-acc-test-env2")
 	resourceName := "kosli_logical_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -400,7 +400,7 @@ func TestAccLogicalEnvironmentResource_tags(t *testing.T) {
 	envName2 := acctest.RandomWithPrefix("tf-acc-test-env2")
 	resourceName := "kosli_logical_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -456,7 +456,7 @@ func TestAccLogicalEnvironmentResource_tagsImport(t *testing.T) {
 	envName2 := acctest.RandomWithPrefix("tf-acc-test-env2")
 	resourceName := "kosli_logical_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

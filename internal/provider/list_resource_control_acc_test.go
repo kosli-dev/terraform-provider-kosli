@@ -21,7 +21,7 @@ func TestAccControlListResource_query(t *testing.T) {
 	id1 := prefix + "-a"
 	id2 := prefix + "-b"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck: func() { testAccPreCheck(t) },
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			// terraform query / list resources require Terraform 1.14+.

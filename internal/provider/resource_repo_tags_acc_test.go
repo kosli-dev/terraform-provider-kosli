@@ -145,7 +145,7 @@ func TestAccRepoTagsResource_basic(t *testing.T) {
 	repo := testAccReportRepo(t)
 	resourceName := "kosli_repo_tags.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckRepoHasNoTags(repo.ID),
@@ -188,7 +188,7 @@ func TestAccRepoTagsResource_removesUnmanagedTags(t *testing.T) {
 	resourceName := "kosli_repo_tags.test"
 	config := testAccRepoTagsResourceConfig(repo.ID, map[string]string{"team": "platform"})
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckRepoHasNoTags(repo.ID),
@@ -215,7 +215,7 @@ func TestAccRepoTagsResource_removesUnmanagedTags(t *testing.T) {
 }
 
 func TestAccRepoTagsResource_unknownRepo(t *testing.T) {
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

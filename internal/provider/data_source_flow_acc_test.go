@@ -15,7 +15,7 @@ func TestAccFlowDataSource_basic(t *testing.T) {
 	resourceName := "kosli_flow.test"
 	dataSourceName := "data.kosli_flow.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -37,7 +37,7 @@ func TestAccFlowDataSource_withDescription(t *testing.T) {
 	resourceName := "kosli_flow.test"
 	dataSourceName := "data.kosli_flow.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -60,7 +60,7 @@ func TestAccFlowDataSource_withTemplate(t *testing.T) {
 	resourceName := "kosli_flow.test"
 	dataSourceName := "data.kosli_flow.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -79,7 +79,7 @@ func TestAccFlowDataSource_withTemplate(t *testing.T) {
 func TestAccFlowDataSource_notFound(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds-notfound")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -154,7 +154,7 @@ func TestAccFlowDataSource_withTags(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds")
 	dataSourceName := "data.kosli_flow.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

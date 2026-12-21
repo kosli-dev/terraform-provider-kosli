@@ -16,7 +16,7 @@ func TestAccControlResource_basic(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_control.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -40,7 +40,7 @@ func TestAccControlResource_full(t *testing.T) {
 	resourceName := "kosli_control.test"
 	description := "Control for acceptance testing"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -63,7 +63,7 @@ func TestAccControlResource_update(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_control.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -99,7 +99,7 @@ func TestAccControlResource_clearDescription(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_control.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -129,7 +129,7 @@ func TestAccControlResource_tags(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_control.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -166,7 +166,7 @@ func TestAccControlResource_import(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_control.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -193,7 +193,7 @@ func TestAccControlResource_identity(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_control.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck: func() { testAccPreCheck(t) },
 		TerraformVersionChecks: []tfversion.TerraformVersionCheck{
 			// Resource identity requires Terraform 1.12+.
@@ -228,7 +228,7 @@ func TestAccControlResource_forceRecreate(t *testing.T) {
 	rIdentifier2 := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_control.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -278,7 +278,7 @@ resource "kosli_control" "test" {
 	created := []string{" Trim check ", "Ends in a newline.\n", "https://example.com/docs/", "https://Example.COM/runbook"}
 	updated := []string{"Trim check\t", "  Starts with whitespace.", "https://example.com", "https://example.com:443/a/../runbook//"}
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
