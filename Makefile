@@ -26,6 +26,8 @@ COVERAGE_OUT=coverage.out
 
 # JUnit XML output for `kosli attest junit`
 JUNIT_DIR=test-results
+# Acceptance tests that run at once (they wait on the Kosli API, not the CPU)
+ACC_PARALLEL?=8
 
 .PHONY: all build clean test test-junit test-coverage test-compat testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
 
@@ -103,148 +105,148 @@ check-testacc-env:
 # Run acceptance tests (requires KOSLI_API_TOKEN and KOSLI_ORG)
 testacc: check-testacc-env
 	@echo "Running acceptance tests..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAcc' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAcc' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests and write a JUnit XML report
 testacc-junit: check-testacc-env
 	@echo "Running acceptance tests (JUnit report in $(JUNIT_DIR)/acceptance)..."
 	@mkdir -p $(JUNIT_DIR)/acceptance
-	TF_ACC=1 $(GOTESTSUM) --format standard-verbose --junitfile $(JUNIT_DIR)/acceptance/junit.xml -- ./internal/provider/... -run='TestAcc' -timeout 30m
+	TF_ACC=1 $(GOTESTSUM) --format standard-verbose --junitfile $(JUNIT_DIR)/acceptance/junit.xml -- ./internal/provider/... -run='TestAcc' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for action resource
 testacc-action: check-testacc-env
 	@echo "Running acceptance tests for action resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccActionResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccActionResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for action data source
 testacc-action-datasource: check-testacc-env
 	@echo "Running acceptance tests for action data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccActionDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccActionDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for control resource
 testacc-control: check-testacc-env
 	@echo "Running acceptance tests for control resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccControlResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccControlResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for control data source
 testacc-control-datasource: check-testacc-env
 	@echo "Running acceptance tests for control data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccControlDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccControlDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for control list resource (terraform query, requires Terraform >= 1.14)
 testacc-control-list: check-testacc-env
 	@echo "Running acceptance tests for control list resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccControlListResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccControlListResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for custom attestation type resource
 testacc-custom-attestation-type: check-testacc-env
 	@echo "Running acceptance tests for custom_attestation_type resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccCustomAttestationType' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccCustomAttestationType' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for custom attestation type data source
 testacc-custom-attestation-type-datasource: check-testacc-env
 	@echo "Running acceptance tests for custom_attestation_type data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccCustomAttestationTypeDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccCustomAttestationTypeDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for environment resource
 testacc-environment: check-testacc-env
 	@echo "Running acceptance tests for environment resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccEnvironmentResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccEnvironmentResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for environment data source
 testacc-environment-datasource: check-testacc-env
 	@echo "Running acceptance tests for environment data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccEnvironmentDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccEnvironmentDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for logical environment resource
 testacc-logical-environment: check-testacc-env
 	@echo "Running acceptance tests for logical environment resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccLogicalEnvironmentResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccLogicalEnvironmentResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for logical environment data source
 testacc-logical-environment-datasource: check-testacc-env
 	@echo "Running acceptance tests for logical environment data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccLogicalEnvironmentDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccLogicalEnvironmentDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for notification config resource
 testacc-notification-config: check-testacc-env
 	@echo "Running acceptance tests for notification_config resource..."
-	TF_ACC=1 KOSLI_ACC_ORG_SINGLETONS=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigResource' -timeout 30m
+	TF_ACC=1 KOSLI_ACC_ORG_SINGLETONS=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for notification config data source
 testacc-notification-config-datasource: check-testacc-env
 	@echo "Running acceptance tests for notification_config data source..."
-	TF_ACC=1 KOSLI_ACC_ORG_SINGLETONS=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigDataSource' -timeout 30m
+	TF_ACC=1 KOSLI_ACC_ORG_SINGLETONS=1 $(GOTEST) -v ./internal/provider/... -run='TestAccNotificationConfigDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for policy resource
 testacc-policy: check-testacc-env
 	@echo "Running acceptance tests for policy resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccPolicyResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccPolicyResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for rego policy resource
 testacc-rego-policy: check-testacc-env
 	@echo "Running acceptance tests for rego policy resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRegoPolicyResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRegoPolicyResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for rego policy data source
 testacc-rego-policy-datasource: check-testacc-env
 	@echo "Running acceptance tests for rego policy data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRegoPolicyDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRegoPolicyDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for policy data source
 testacc-policy-datasource: check-testacc-env
 	@echo "Running acceptance tests for policy data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccPolicyDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccPolicyDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for flow resource
 testacc-flow: check-testacc-env
 	@echo "Running acceptance tests for flow resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccFlowResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccFlowResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for flow data source
 testacc-flow-datasource: check-testacc-env
 	@echo "Running acceptance tests for flow data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccFlowDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccFlowDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for policy attachment resource
 testacc-policy-attachment: check-testacc-env
 	@echo "Running acceptance tests for policy_attachment resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccPolicyAttachmentResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccPolicyAttachmentResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for repo tags resource
 testacc-repo-tags: check-testacc-env
 	@echo "Running acceptance tests for repo_tags resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRepoTagsResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRepoTagsResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for repos data source
 testacc-repos-datasource: check-testacc-env
 	@echo "Running acceptance tests for repos data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccReposDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccReposDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for repo data source
 testacc-repo-datasource: check-testacc-env
 	@echo "Running acceptance tests for repo data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRepoDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccRepoDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for service account resource
 testacc-service-account: check-testacc-env
 	@echo "Running acceptance tests for service account resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for service account data source
 testacc-service-account-datasource: check-testacc-env
 	@echo "Running acceptance tests for service account data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for service account API key resource
 testacc-service-account-api-key: check-testacc-env
 	@echo "Running acceptance tests for service account API key resource..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountAPIKeyResource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountAPIKeyResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for service account API keys data source
 testacc-service-account-api-keys-datasource: check-testacc-env
 	@echo "Running acceptance tests for service account API keys data source..."
-	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountAPIKeysDataSource' -timeout 30m
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountAPIKeysDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Format Go code
 fmt:

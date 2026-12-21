@@ -15,7 +15,7 @@ func TestAccEnvironmentDataSource_basic(t *testing.T) {
 	resourceName := "kosli_environment.test"
 	dataSourceName := "data.kosli_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -41,7 +41,7 @@ func TestAccEnvironmentDataSource_computedAttributes(t *testing.T) {
 	dataSourceName := "data.kosli_environment.test"
 	description := "Test environment for data source verification"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -67,7 +67,7 @@ func TestAccEnvironmentDataSource_computedAttributes(t *testing.T) {
 func TestAccEnvironmentDataSource_notFound(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds-notfound")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -88,7 +88,7 @@ func TestAccEnvironmentDataSource_types(t *testing.T) {
 			rName := acctest.RandomWithPrefix(fmt.Sprintf("tf-acc-test-ds-%s", envType))
 			dataSourceName := "data.kosli_environment.test"
 
-			resource.Test(t, resource.TestCase{
+			resource.ParallelTest(t, resource.TestCase{
 				PreCheck:                 func() { testAccPreCheck(t) },
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 				Steps: []resource.TestStep{
@@ -113,7 +113,7 @@ func TestAccEnvironmentDataSource_integration(t *testing.T) {
 	dataSourceName := "data.kosli_environment.source"
 	derivedResourceName := "kosli_environment.derived"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -138,7 +138,7 @@ func TestAccEnvironmentDataSource_nullDescription(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds-nodesc")
 	dataSourceName := "data.kosli_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -252,7 +252,7 @@ func TestAccEnvironmentDataSource_tags(t *testing.T) {
 	resourceName := "kosli_environment.test"
 	dataSourceName := "data.kosli_environment.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

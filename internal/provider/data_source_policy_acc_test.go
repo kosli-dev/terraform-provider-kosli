@@ -15,7 +15,7 @@ func TestAccPolicyDataSource_basic(t *testing.T) {
 	resourceName := "kosli_policy.test"
 	dataSourceName := "data.kosli_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -38,7 +38,7 @@ func TestAccPolicyDataSource_withDescription(t *testing.T) {
 	description := "Acceptance test policy"
 	dataSourceName := "data.kosli_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -60,7 +60,7 @@ func TestAccPolicyDataSource_withDescription(t *testing.T) {
 func TestAccPolicyDataSource_notFound(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds-notfound")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

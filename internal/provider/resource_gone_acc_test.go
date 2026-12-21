@@ -31,7 +31,7 @@ func testAccArchiveOutOfBand(archive func(ctx context.Context, c *client.Client)
 func TestAccEnvironmentResource_disappears(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -56,7 +56,7 @@ func TestAccLogicalEnvironmentResource_disappears(t *testing.T) {
 	env1 := acctest.RandomWithPrefix("tf-acc-test-env1")
 	env2 := acctest.RandomWithPrefix("tf-acc-test-env2")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -80,7 +80,7 @@ func TestAccLogicalEnvironmentResource_disappears(t *testing.T) {
 func TestAccCustomAttestationTypeResource_disappears(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

@@ -48,7 +48,7 @@ func TestAccRegoPolicyResource_basic(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_rego_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckRegoPolicyArchived(rIdentifier),
@@ -76,7 +76,7 @@ func TestAccRegoPolicyResource_update(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_rego_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -109,7 +109,7 @@ func TestAccRegoPolicyResource_import(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_rego_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -135,7 +135,7 @@ func TestAccRegoPolicyResource_import(t *testing.T) {
 func TestAccRegoPolicyResource_rejected(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -154,7 +154,7 @@ func TestAccRegoPolicyResource_timeouts(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_rego_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckRegoPolicyArchived(rIdentifier),
@@ -201,7 +201,7 @@ func TestAccRegoPolicyResource_recreateArchived(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	resourceName := "kosli_rego_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

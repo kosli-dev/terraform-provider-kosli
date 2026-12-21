@@ -16,7 +16,7 @@ func TestAccActionDataSource_basic(t *testing.T) {
 	resourceName := "kosli_action.test"
 	dataSourceName := "data.kosli_action.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -39,7 +39,7 @@ func TestAccActionDataSource_basic(t *testing.T) {
 func TestAccActionDataSource_notFound(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds-notfound")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

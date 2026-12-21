@@ -18,7 +18,7 @@ func TestAccRegoPolicyDataSource_basic(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	dataSourceName := "data.kosli_rego_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -54,7 +54,7 @@ func TestAccRegoPolicyDataSource_version(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test")
 	dataSourceName := "data.kosli_rego_policy.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -84,7 +84,7 @@ data "kosli_rego_policy" "test" {
 func TestAccRegoPolicyDataSource_notFound(t *testing.T) {
 	rIdentifier := acctest.RandomWithPrefix("tf-acc-test-missing")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -113,7 +113,7 @@ func TestAccRegoPolicyDataSource_archived(t *testing.T) {
 	dataSourceName := "data.kosli_rego_policy.test"
 	skipUnlessArchived := testAccRegoPolicyNotArchived(rIdentifier)
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

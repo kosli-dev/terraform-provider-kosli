@@ -15,7 +15,7 @@ func TestAccCustomAttestationTypeDataSource_basic(t *testing.T) {
 	resourceName := "kosli_custom_attestation_type.test"
 	dataSourceName := "data.kosli_custom_attestation_type.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -42,7 +42,7 @@ func TestAccCustomAttestationTypeDataSource_computedAttributes(t *testing.T) {
 	dataSourceName := "data.kosli_custom_attestation_type.test"
 	description := "Test attestation type for data source verification"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -72,7 +72,7 @@ func TestAccCustomAttestationTypeDataSource_computedAttributes(t *testing.T) {
 func TestAccCustomAttestationTypeDataSource_notFound(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds-notfound")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -89,7 +89,7 @@ func TestAccCustomAttestationTypeDataSource_archived(t *testing.T) {
 	rName := acctest.RandomWithPrefix("tf-acc-test-ds-archived")
 	dataSourceName := "data.kosli_custom_attestation_type.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -128,7 +128,7 @@ func TestAccCustomAttestationTypeDataSource_integration(t *testing.T) {
 	dataSourceName := "data.kosli_custom_attestation_type.source"
 	derivedResourceName := "kosli_custom_attestation_type.derived"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -280,7 +280,7 @@ func TestAccCustomAttestationTypeDataSource_summary(t *testing.T) {
 	withSummary := acctest.RandomWithPrefix("tf-acc-test-ds-summary")
 	withoutSummary := acctest.RandomWithPrefix("tf-acc-test-ds-nosummary")
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{

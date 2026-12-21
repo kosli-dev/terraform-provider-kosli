@@ -12,7 +12,7 @@ func TestAccReposDataSource_filters(t *testing.T) {
 	repo := testAccReportRepo(t)
 	dataSourceName := "data.kosli_repos.test"
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -61,7 +61,7 @@ data "kosli_repos" "test" {
 func TestAccReposDataSource_tagFilter(t *testing.T) {
 	repo := testAccReportRepo(t)
 
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckRepoHasNoTags(repo.ID),
@@ -102,7 +102,7 @@ data "kosli_repos" "by_key" {
 }
 
 func TestAccReposDataSource_nameConflictsWithSearch(t *testing.T) {
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
