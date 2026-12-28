@@ -17,7 +17,7 @@ description: |-
 
 ## One AWS account
 
-The role is read-only. Its permissions below are those of the CloudFormation template Kosli publishes for the same purpose, version `v0.2.0`, written as Terraform. [Permissions and security](https://docs.kosli.com/administration/cloud_capture/aws#permissions-and-security) explains each of them and lists the current set; when Kosli adds a permission there, add it here.
+The role is read-only, with the least Cloud Capture needs to snapshot ECS and Lambda. [Permissions and security](https://docs.kosli.com/administration/cloud_capture/aws#permissions-and-security) explains each permission and lists the current set; when Kosli adds a permission there, add it here.
 
 ```terraform
 terraform {

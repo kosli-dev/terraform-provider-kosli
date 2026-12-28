@@ -170,7 +170,7 @@ func TestCloudCaptureTagsValidator(t *testing.T) {
 		wantError string
 	}{
 		"plain tags": {
-			tags: map[string][]client.CloudCaptureTag{"aws": {{Key: "kosli-capture", Value: "false"}, {Key: "aws:cloudformation:stack-name", Value: ""}}},
+			tags: map[string][]client.CloudCaptureTag{"aws": {{Key: "kosli-capture", Value: "false"}, {Key: "aws:autoscaling:groupName", Value: ""}}},
 		},
 		"an inner space": {
 			tags: map[string][]client.CloudCaptureTag{"aws": {{Key: "cost centre", Value: "platform team"}}},
