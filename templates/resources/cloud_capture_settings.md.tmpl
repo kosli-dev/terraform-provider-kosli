@@ -1,0 +1,42 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Beta"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{ .Description | trimspace }}
+
+For a complete configuration that also creates the IAM role in an AWS account and registers the account, see the [Cloud Capture on AWS](../guides/cloud_capture_aws) guide.
+
+## Example Usage
+
+{{tffile "examples/resources/kosli_cloud_capture_settings/resource.tf"}}
+
+## Enabling and Disabling
+
+Kosli stores the settings whole and changes them only while Cloud Capture is enabled. That has three consequences:
+
+- Register accounts (`kosli_cloud_capture_account`) after this resource. A reference to one of its attributes, or `depends_on`, orders them.
+- `enabled = false` cannot be combined with a change to another setting. Apply the other changes first, then disable.
+- Destroying the resource disables Cloud Capture: the scans stop, and Kosli keeps the settings, the registered accounts and the `external_id`. Enabling it again, with this resource or in the Kosli UI, resumes with the same `external_id`, so the roles in your cloud accounts keep working.
+
+## Per-Cloud Settings
+
+`default_regions`, `skip_tags` and `opt_in_tags` are maps keyed by cloud provider: `aws`, `azure` or `gcp`. Leave a provider out rather than giving it an empty list. Tags are compared exactly, key and value both, and Kosli strips whitespace from the ends of a key and a value, so write them without any.
+
+## Import
+
+The settings can be imported using the name of the organization the provider is configured for:
+
+{{codefile "shell" "examples/resources/kosli_cloud_capture_settings/import.sh"}}
+
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an ID:
+
+{{codefile "terraform" "examples/resources/kosli_cloud_capture_settings/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
+{{ .SchemaMarkdown | trimspace }}

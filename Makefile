@@ -29,7 +29,7 @@ JUNIT_DIR=test-results
 # Acceptance tests that run at once (they wait on the Kosli API, not the CPU)
 ACC_PARALLEL?=8
 
-.PHONY: all build clean test test-junit test-coverage test-compat testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
+.PHONY: all build clean test test-junit test-coverage test-compat testacc testacc-junit testacc-action testacc-action-datasource testacc-cloud-capture testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
 
 # Default target
 default: build
@@ -167,6 +167,11 @@ testacc-logical-environment: check-testacc-env
 testacc-logical-environment-datasource: check-testacc-env
 	@echo "Running acceptance tests for logical environment data source..."
 	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccLogicalEnvironmentDataSource' -parallel $(ACC_PARALLEL) -timeout 30m
+
+# Run acceptance tests for the Cloud Capture resources and data source
+testacc-cloud-capture: check-testacc-env
+	@echo "Running acceptance tests for the cloud_capture resources and data source..."
+	TF_ACC=1 KOSLI_ACC_ORG_SINGLETONS=1 $(GOTEST) -v ./internal/provider/... -run='TestAccCloudCapture' -parallel $(ACC_PARALLEL) -timeout 30m
 
 # Run acceptance tests for notification config resource
 testacc-notification-config: check-testacc-env
@@ -314,6 +319,8 @@ help:
 	@echo "                Run acceptance tests for action resource"
 	@echo "  testacc-action-datasource"
 	@echo "                Run acceptance tests for action data source"
+	@echo "  testacc-cloud-capture"
+	@echo "                Run acceptance tests for the Cloud Capture resources and data source"
 	@echo "  testacc-control"
 	@echo "                Run acceptance tests for control resource"
 	@echo "  testacc-control-datasource"
