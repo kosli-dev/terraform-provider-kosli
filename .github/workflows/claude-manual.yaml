@@ -9,10 +9,11 @@ on:
 jobs:
   claude:
     # Only fire on PR comments (issue_comment also fires on plain issues)
-    # that actually mention @claude.
+    # that mention @claude and come from someone with a role on the repo.
     if: >-
       contains(github.event.comment.body, '@claude') &&
-      (github.event.issue.pull_request || github.event.pull_request)
+      (github.event.issue.pull_request || github.event.pull_request) &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
