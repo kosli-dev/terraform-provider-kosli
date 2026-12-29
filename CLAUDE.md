@@ -184,7 +184,7 @@ The workflows in `.github/workflows/` say what runs and when: `main.yaml` (push 
 - **gotestsum** produces the JUnit reports. It is pinned as a Go `tool` in the separate `tools/go.mod` module (run with `go tool -modfile=tools/go.mod`), so dev tooling stays out of the provider's `go.mod`
 - **Code scanning checks:** the GitHub "Trivy" and "CodeQL" check runs fail when a PR introduces new High+ alerts compared with `main`. They block merges only when marked as required in branch protection
 - **PR titles** must be conventional commits, `type(scope): description` with an optional scope and a lowercase first letter in the description. `pr.yaml` lists the allowed types
-- **Claude review** skips draft PRs. The Claude workflows authenticate through GitHub OIDC (Workload Identity Federation) and read `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID`, `CLAUDE_OPUS_MODEL` and `CLAUDE_SONNET_MODEL` from organization-level Actions variables (the model IDs have defaults in the workflow), so no per-repo setup is needed
+- **Claude review** skips draft PRs. `claude-manual.yaml` (`@claude` comments) only runs for comments from an `OWNER`, `MEMBER` or `COLLABORATOR`; anyone else gets a skipped run. The Claude workflows authenticate through GitHub OIDC (Workload Identity Federation) and read `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID`, `CLAUDE_OPUS_MODEL` and `CLAUDE_SONNET_MODEL` from organization-level Actions variables (the model IDs have defaults in the workflow), so no per-repo setup is needed
 - **Workflow-content guard:** any PR that modifies a workflow requesting the token will fail the federated auth until the change lands on `main`
 
 ### CodeQL Code Scanning
