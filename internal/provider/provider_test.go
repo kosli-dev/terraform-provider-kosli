@@ -194,6 +194,8 @@ func TestKosliProvider_Resources(t *testing.T) {
 
 	expected := []string{
 		"kosli_action",
+		"kosli_cloud_capture_account",
+		"kosli_cloud_capture_settings",
 		"kosli_control",
 		"kosli_custom_attestation_type",
 		"kosli_environment",
@@ -250,6 +252,7 @@ func TestKosliProvider_DataSources(t *testing.T) {
 
 	expected := []string{
 		"kosli_action",
+		"kosli_cloud_capture_settings",
 		"kosli_control",
 		"kosli_custom_attestation_type",
 		"kosli_environment",

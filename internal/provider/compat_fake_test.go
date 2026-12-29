@@ -30,6 +30,9 @@ type fakeKosli struct {
 	controls     map[string]*fakeControl // keyed by lower-case identifier
 	actions      map[int]*fakeAction
 	nextAction   int
+
+	cloudCapture  *fakeCloudCaptureSettings // nil until first enabled
+	cloudAccounts map[string]*fakeCloudAccount
 }
 
 type fakeEnvironment struct {
@@ -98,6 +101,8 @@ func startFakeKosli(t *testing.T) *fakeKosli {
 		controls:     map[string]*fakeControl{},
 		actions:      map[int]*fakeAction{},
 		nextAction:   1,
+
+		cloudAccounts: map[string]*fakeCloudAccount{},
 	}
 
 	server := httptest.NewServer(fake.routes())
@@ -132,6 +137,12 @@ func (f *fakeKosli) routes() http.Handler {
 	mux.HandleFunc("GET /api/v2/actions/{org}", f.listActions)
 	mux.HandleFunc("GET /api/v2/actions/{org}/{number}", f.getAction)
 	mux.HandleFunc("DELETE /api/v2/actions/{org}/{number}", f.deleteAction)
+
+	mux.HandleFunc("GET /api/v2/cloud-capture/{org}", f.getCloudCaptureConfig)
+	mux.HandleFunc("PUT /api/v2/cloud-capture/{org}/settings", f.putCloudCaptureSettings)
+	mux.HandleFunc("GET /api/v2/cloud-capture/{org}/accounts/{provider}/{id}", f.getCloudAccount)
+	mux.HandleFunc("PUT /api/v2/cloud-capture/{org}/accounts/{provider}/{id}", f.putCloudAccount)
+	mux.HandleFunc("DELETE /api/v2/cloud-capture/{org}/accounts/{provider}/{id}", f.deleteCloudAccount)
 
 	// A request the fake does not implement fails the test. 501 is the one
 	// server error the client does not retry.

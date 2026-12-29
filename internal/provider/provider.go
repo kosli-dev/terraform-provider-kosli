@@ -165,6 +165,8 @@ func (p *KosliProvider) Configure(ctx context.Context, req provider.ConfigureReq
 func (p *KosliProvider) Resources(ctx context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewActionResource,
+		NewCloudCaptureAccountResource,
+		NewCloudCaptureSettingsResource,
 		NewControlResource,
 		NewCustomAttestationTypeResource,
 		NewEnvironmentResource,
@@ -192,6 +194,7 @@ func (p *KosliProvider) ListResources(ctx context.Context) []func() list.ListRes
 func (p *KosliProvider) DataSources(ctx context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		NewActionDataSource,
+		NewCloudCaptureSettingsDataSource,
 		NewControlDataSource,
 		NewCustomAttestationTypeDataSource,
 		NewEnvironmentDataSource,

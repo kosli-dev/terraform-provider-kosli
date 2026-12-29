@@ -27,6 +27,8 @@ var wantResourceIdentities = map[string]struct {
 	mutable    bool
 }{
 	"kosli_action":                  {[]string{"name"}, true},
+	"kosli_cloud_capture_account":   {[]string{"cloud_account_id", "cloud_provider"}, false},
+	"kosli_cloud_capture_settings":  {[]string{"organization"}, false},
 	"kosli_control":                 {[]string{"identifier"}, true},
 	"kosli_custom_attestation_type": {[]string{"name"}, false},
 	"kosli_environment":             {[]string{"name"}, true},
