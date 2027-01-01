@@ -29,7 +29,7 @@ JUNIT_DIR=test-results
 # Acceptance tests that run at once (they wait on the Kosli API, not the CPU)
 ACC_PARALLEL?=8
 
-.PHONY: all build clean test test-junit test-coverage test-compat testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
+.PHONY: all build clean test test-junit test-coverage test-compat testacc testacc-junit testacc-action testacc-action-datasource testacc-control testacc-control-datasource testacc-control-list testacc-custom-attestation-type testacc-custom-attestation-type-datasource testacc-environment testacc-environment-datasource testacc-flow testacc-flow-datasource testacc-logical-environment testacc-logical-environment-datasource testacc-notification-config testacc-notification-config-datasource testacc-oidc-trust-rule testacc-policy testacc-policy-datasource testacc-rego-policy testacc-rego-policy-datasource testacc-policy-attachment testacc-repo-tags testacc-repos-datasource testacc-repo-datasource check-testacc-env fmt vet lint install dev-override docs list-examples help default
 
 # Default target
 default: build
@@ -243,6 +243,11 @@ testacc-service-account-api-key: check-testacc-env
 	@echo "Running acceptance tests for service account API key resource..."
 	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccServiceAccountAPIKeyResource' -parallel $(ACC_PARALLEL) -timeout 30m
 
+# Run acceptance tests for OIDC trust rule resource
+testacc-oidc-trust-rule: check-testacc-env
+	@echo "Running acceptance tests for OIDC trust rule resource..."
+	TF_ACC=1 $(GOTEST) -v ./internal/provider/... -run='TestAccOIDCTrustRuleResource' -timeout 30m
+
 # Run acceptance tests for service account API keys data source
 testacc-service-account-api-keys-datasource: check-testacc-env
 	@echo "Running acceptance tests for service account API keys data source..."
@@ -340,6 +345,8 @@ help:
 	@echo "                Run acceptance tests for notification config resource"
 	@echo "  testacc-notification-config-datasource"
 	@echo "                Run acceptance tests for notification config data source"
+	@echo "  testacc-oidc-trust-rule"
+	@echo "                Run acceptance tests for OIDC trust rule resource"
 	@echo "  testacc-policy"
 	@echo "                Run acceptance tests for policy resource"
 	@echo "  testacc-rego-policy"

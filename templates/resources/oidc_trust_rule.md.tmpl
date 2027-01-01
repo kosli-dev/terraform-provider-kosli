@@ -1,0 +1,95 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: ""
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{ .Description | trimspace }}
+
+A trust rule belongs to one service account, managed with the `kosli_service_account` resource, and
+a service account can have several. A workload is given an access token when its identity token
+satisfies any one of them. Use a trust rule in place of a `kosli_service_account_api_key` for any
+pipeline whose CI system issues OIDC identity tokens: there is then no Kosli secret to store or
+rotate.
+
+-> **Note:** OIDC trust rules are in beta. Contact Kosli support to have them enabled for your
+organization.
+
+## Example Usage
+
+{{tffile "examples/resources/kosli_oidc_trust_rule/resource.tf"}}
+
+## Claims
+
+A token satisfies a rule when its issuer is the rule's `issuer` and it carries **every** claim in
+`claims` with exactly the value given. Claims the rule does not name are ignored.
+
+- `claims` must name `sub`, the claim that says who the caller is. The provider reports a rule
+  without one at plan time.
+- A value that ends in `*` is matched by any value that starts with the text before the `*`. A `*`
+  anywhere else is matched as itself, and the value of `sub` cannot be `*` alone.
+- End a prefix at a separator: `repo:my-org/*` matches only repositories of `my-org`, while
+  `repo:my-org*` also matches `my-org-other/any-repo`.
+- Write every value as a string, including numbers such as `repository_owner_id = "12345678"`.
+
+### GitHub Actions
+
+GitHub signs identity tokens for every repository it hosts, and the name of a repository or of its
+owner can pass to somebody else when it is renamed or deleted. Kosli therefore refuses a rule for
+`https://token.actions.githubusercontent.com` unless it names an id that GitHub never reuses:
+
+- the claim `repository_id` or `repository_owner_id`, with its number, or
+- a `sub` in the form that carries both ids, `repo:OWNER@OWNER_ID/REPOSITORY@REPOSITORY_ID:...`.
+
+Kosli checks this when the rule is created, so a rule that names no id fails at apply time, not at
+plan time. No other issuer is held to it.
+
+## Token Lifetime
+
+An access token given under a rule lasts 300 seconds unless the workload asks for longer. Set
+`max_duration_seconds` to let a workload ask for a token of up to that length; one that asks for
+more than the rule allows is refused, not given less. An access token cannot be revoked: deleting a
+rule stops new tokens, and tokens already given stay valid until they expire.
+
+## Replacing a Rule
+
+Kosli has no way to change a trust rule, so a change to any argument deletes the rule and creates a
+new one. By default Terraform deletes first, which leaves a moment at which a pipeline matches no
+rule. Add `create_before_destroy` to avoid it:
+
+```terraform
+resource "kosli_oidc_trust_rule" "main_branch" {
+  # ...
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+```
+
+Deleting a `kosli_service_account` deletes its trust rules with it.
+
+## Authenticating the Provider
+
+Kosli refuses to create or delete a trust rule for a request made with an access token, whatever
+the privilege of the service account the token was given to. A Terraform run that manages trust
+rules must therefore authenticate with the API key of an organization admin, and cannot use a trust
+rule to obtain its own credentials.
+
+## Import
+
+Trust rules can be imported using the `<service_account_name>/<rule_id>` format:
+
+{{codefile "shell" "examples/resources/kosli_oidc_trust_rule/import.sh"}}
+
+On Terraform 1.12 and later, an `import` block can name the resource by its identity instead of an
+ID:
+
+{{codefile "terraform" "examples/resources/kosli_oidc_trust_rule/import-by-identity.tf"}}
+
+{{ .IdentitySchemaMarkdown | trimspace }}
+
+{{ .SchemaMarkdown | trimspace }}
