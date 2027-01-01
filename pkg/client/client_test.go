@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -984,13 +985,59 @@ func TestClient_RetryPolicy(t *testing.T) {
 	})
 
 	t.Run("exhaust max retries", func(t *testing.T) {
-		attempts := 0
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			attempts++
-			w.WriteHeader(http.StatusServiceUnavailable)
-			w.Write([]byte(`{"message": "always unavailable"}`))
-		}))
-		defer server.Close()
+		tests := []struct {
+			name      string
+			status    int
+			checkFunc func(error) bool
+		}{
+			{"429", http.StatusTooManyRequests, IsTooManyRequests},
+			{"500", http.StatusInternalServerError, IsServerError},
+			{"503", http.StatusServiceUnavailable, IsServerError},
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				attempts := 0
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					attempts++
+					w.WriteHeader(tt.status)
+					w.Write([]byte(`{"message": "always unavailable"}`))
+				}))
+				defer server.Close()
+
+				client, err := NewClient("test-token", "test-org",
+					WithBaseURL(server.URL),
+					WithAPIPath(""),
+					WithRetryPolicy(2, 10*time.Millisecond, 100*time.Millisecond),
+				)
+				if err != nil {
+					t.Fatalf("failed to create client: %v", err)
+				}
+
+				_, err = client.Get(context.Background(), "/test")
+				if err == nil {
+					t.Fatal("expected error after exhausting retries, got nil")
+				}
+
+				// Should try initial + 2 retries = 3 total
+				if attempts != 3 {
+					t.Errorf("expected 3 attempts (1 + 2 retries), got %d", attempts)
+				}
+
+				// The last response must surface as an APIError
+				if !tt.checkFunc(err) {
+					t.Errorf("expected APIError with status %d, got %v", tt.status, err)
+				}
+				if !strings.Contains(err.Error(), "always unavailable") {
+					t.Errorf("expected the API message in the error, got %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("exhaust max retries without a response", func(t *testing.T) {
+		server := httptest.NewServer(http.NotFoundHandler())
+		server.Close() // connections are now refused
 
 		client, err := NewClient("test-token", "test-org",
 			WithBaseURL(server.URL),
@@ -1006,14 +1053,13 @@ func TestClient_RetryPolicy(t *testing.T) {
 			t.Fatal("expected error after exhausting retries, got nil")
 		}
 
-		// Should try initial + 2 retries = 3 total
-		if attempts != 3 {
-			t.Errorf("expected 3 attempts (1 + 2 retries), got %d", attempts)
+		if !strings.Contains(err.Error(), "giving up after 3 attempt(s)") {
+			t.Errorf("expected the number of attempts in the error, got %v", err)
 		}
 
-		// Error may be wrapped by retry library, just check it's an error
-		if err == nil {
-			t.Error("expected error after exhausting retries, got nil")
+		var opErr *net.OpError
+		if !errors.As(err, &opErr) {
+			t.Errorf("expected the connection error to be wrapped, got %v", err)
 		}
 	})
 }
