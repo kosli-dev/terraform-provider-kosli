@@ -222,6 +222,17 @@ func WithRetryPolicy(retryMax int, retryWaitMin, retryWaitMax time.Duration) Cli
 		retryClient.HTTPClient = &http.Client{
 			Timeout: c.httpClient.Timeout,
 		}
+		// By default the library discards the last response once retries run out.
+		// Return it instead, so doRequest can report its status and message.
+		retryClient.ErrorHandler = func(resp *http.Response, err error, attempts int) (*http.Response, error) {
+			if err == nil {
+				return resp, nil
+			}
+			if resp != nil {
+				defer resp.Body.Close()
+			}
+			return nil, fmt.Errorf("giving up after %d attempt(s): %w", attempts, err)
+		}
 
 		// Replace the library's stderr logger with c.logger, read per call so
 		// option order does not matter.
