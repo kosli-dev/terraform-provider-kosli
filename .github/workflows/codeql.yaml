@@ -85,7 +85,7 @@ jobs:
     if: github.event_name == 'push'
     needs: analyze
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
       security-events: read
@@ -114,10 +114,11 @@ jobs:
           path: sarif-results
           merge-multiple: true
 
-      # The trail is created by the Main Pipeline, which runs in parallel
+      # The trail is created by the Main Pipeline, which runs in parallel but
+      # first waits for the pipeline run of an earlier merge to finish
       - name: Wait for Kosli trail
         run: |
-          for _ in $(seq 1 30); do
+          for _ in $(seq 1 90); do
             if out=$(kosli get trail "${GIT_COMMIT}" --flow "${KOSLI_FLOW_NAME}" 2>&1); then
               exit 0
             fi
@@ -125,7 +126,7 @@ jobs:
           done
           # A bad token or org fails like a missing trail, so show the error
           echo "${out}"
-          echo "::error::Kosli trail ${GIT_COMMIT} not found in flow ${KOSLI_FLOW_NAME} after 5 minutes"
+          echo "::error::Kosli trail ${GIT_COMMIT} not found in flow ${KOSLI_FLOW_NAME} after 15 minutes"
           exit 1
 
       - name: Count open high/critical CodeQL alerts

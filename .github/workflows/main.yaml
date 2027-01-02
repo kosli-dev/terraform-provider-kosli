@@ -6,7 +6,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   BUILD_NUMBER: ${{ github.run_number }}
@@ -156,7 +156,6 @@ jobs:
         id: acceptance_tests
         continue-on-error: true
         run: make testacc-junit
-        timeout-minutes: 30
         env:
           # Tests of per-organization singletons, such as the notification
           # config, run here only: this workflow never runs twice at once, so

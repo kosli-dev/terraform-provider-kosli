@@ -193,7 +193,7 @@ The workflows in `.github/workflows/` say what runs and when: `main.yaml` (push 
 - **Query suite:** `security-extended`. If it produces a large batch of low-value alerts, add `.github/codeql/codeql-config.yml` with query filters rather than dropping back to the default pack
 - **Push to `main` is the baseline** that makes PR alerts diff-scoped, so each commit gets its own concurrency group and none is skipped
 - **`fail-fast: false`** on the matrix, so a Go extraction failure does not hide the `actions` results
-- **Kosli attestation:** on push to `main`, the `attest` job records `codeql-scan` on the commit's trail. It is compliant when GitHub shows no open high/critical CodeQL alerts on `main` at attestation time (the latest processed analysis on `main`, not strictly that commit's), so dismissing a false positive in the Security tab clears it. After attesting, the job fails if any such alerts are open. It waits up to 5 minutes for the Main Pipeline to create the trail
+- **Kosli attestation:** on push to `main`, the `attest` job records `codeql-scan` on the commit's trail. It is compliant when GitHub shows no open high/critical CodeQL alerts on `main` at attestation time (the latest processed analysis on `main`, not strictly that commit's), so dismissing a false positive in the Security tab clears it. After attesting, the job fails if any such alerts are open. It waits up to 15 minutes for the Main Pipeline to create the trail, as that run may first wait for an earlier one
 - **gosec** (in `.golangci.yml`) is the fast Go SAST check in the lint step; test files are excluded
 
 ## Release Process
@@ -206,7 +206,7 @@ git push origin v1.0.0
 ```
 
 **Automated steps:**
-- Kosli compliance gate (runs first): asserts the binary the Main Pipeline attested on the tagged commit's trail against the flow template (`kosli assert artifact --flow`), so every attestation must be present and compliant. If main's runs for the tagged commit are still going, it waits (up to 15 minutes) until the trail is no longer `INCOMPLETE`; it fails at once if one of those runs failed, was cancelled or timed out. Re-run the workflow after fixing or re-running that run
+- Kosli compliance gate (runs first): asserts the binary the Main Pipeline attested on the tagged commit's trail against the flow template (`kosli assert artifact --flow`), so every attestation must be present and compliant. If main's runs for the tagged commit are still going, it waits (up to 15 minutes) until the trail is no longer `INCOMPLETE`; it fails at once if one of those runs failed, was cancelled or timed out. Re-run the workflow after fixing or re-running that run. Main Pipeline runs wait for each other, so a tag pushed after several quick merges can outlast the 15 minutes, and only the newest waiting run is kept: GitHub cancels the others
 - Multi-platform builds (macOS, Linux, Windows for amd64/arm64)
 - GPG signing of artifacts
 - SBOM generation
